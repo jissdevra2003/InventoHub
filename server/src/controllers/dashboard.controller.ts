@@ -35,8 +35,8 @@ export const getDashboardStats = asyncHandler(async (req: Request, res: Response
         recentActivity,
     ] = await Promise.all([
 
-        // 1. Total products in this market
-        Product.countDocuments({ market_id: marketId, is_deleted: { $ne: true } }),
+        // 1. Total active products in this market
+        Product.countDocuments({ market_id: marketId, isActive: true }),
 
         // 2. Total shops in this market
         Shop.countDocuments({ market_id: marketId }),

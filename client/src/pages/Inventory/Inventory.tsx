@@ -13,8 +13,8 @@ import {
     X,
     Store,
 } from "lucide-react";
-import api from "../lib/api";
-import useAuthStore from "../stores/authStore";
+import api from "../../lib/api";
+import useAuthStore from "../../stores/authStore";
 
 // ─── Types ─────────────────────────────────────────────────────
 interface Shop {
@@ -531,3 +531,4 @@ export default function Inventory() {
         </div>
     );
 }
+

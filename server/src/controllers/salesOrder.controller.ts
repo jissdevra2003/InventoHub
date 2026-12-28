@@ -222,7 +222,8 @@ export const getSalesOrderById = asyncHandler(async (req: Request, res: Response
 
     // Manager and Staff can only view SOs from assigned shops
     const ownerAccess = user.isSuperAdmin && user.permissions?.includes("*");
-    if (!ownerAccess && user.builtInRole !== "admin" && !user.assignedShopsId.includes(salesOrder.shop_id.toString())) {
+    const soShopId = ((salesOrder.shop_id as any)?._id ?? salesOrder.shop_id).toString();
+    if (!ownerAccess && user.builtInRole !== "admin" && !user.assignedShopsId.includes(soShopId)) {
         throw new ApiError(403, "Access denied. You are not assigned to this shop.");
     }
 
@@ -264,8 +265,13 @@ export const cancelSalesOrder = asyncHandler(async (req: Request, res: Response)
             throw new ApiError(400, `Cannot cancel SO. Current status is '${salesOrder.status}'. Only completed SOs can be cancelled.`);
         }
 
-        // Restore inventory for each item
+        // Restore remaining unreturned inventory for each item
         for (const item of salesOrder.items) {
+            const remainingQty = item.quantity - (item.returned_quantity ?? 0);
+            if (remainingQty <= 0) {
+                continue;
+            }
+
             const inventory = await Inventory.findOne({
                 market_id: salesOrder.market_id,
                 shop_id: salesOrder.shop_id,
@@ -277,8 +283,10 @@ export const cancelSalesOrder = asyncHandler(async (req: Request, res: Response)
             }
 
             const previousStock = inventory.quantity;
-            inventory.quantity += item.quantity;
+            inventory.quantity += remainingQty;
             await inventory.save({ session });
+
+            item.returned_quantity = item.quantity;
 
             // Record reverse entry in StockLedger (positive = stock coming back)
             await StockLedger.create([{
@@ -288,7 +296,7 @@ export const cancelSalesOrder = asyncHandler(async (req: Request, res: Response)
 
                 product_id: item.product_id,          // "64aa11bb22cc33dd44ee7700" → Product (e.g., Rice)
 
-                quantity_changed: item.quantity,      // 5 → Quantity added back after cancellation
+                quantity_changed: remainingQty,       // Remaining unreturned quantity added back after cancellation
 
                 change_type: "sales_return",          // "sales_return" → Stock came back due to cancel
 
@@ -450,12 +458,16 @@ export const returnSaleItems = asyncHandler(async (req: Request, res: Response) 
             if (!soItem) {
                 throw new ApiError(400, `Product ${returnItem.product_id} is not part of this Sales Order`);
             }
-            if (returnItem.quantity > soItem.quantity) {
+            const alreadyReturned = soItem.returned_quantity ?? 0;
+            const remainingReturnable = soItem.quantity - alreadyReturned;
+            if (returnItem.quantity > remainingReturnable) {
                 throw new ApiError(
                     400,
-                    `Cannot return ${returnItem.quantity} units of product ${returnItem.product_id}. Original sold quantity was ${soItem.quantity}.`
+                    `Cannot return ${returnItem.quantity} units of product ${returnItem.product_id}. Already returned ${alreadyReturned} of ${soItem.quantity}. Maximum returnable: ${remainingReturnable}.`
                 );
             }
+
+            soItem.returned_quantity = alreadyReturned + returnItem.quantity;
 
             // Find or create inventory record and restore stock
             let inventory = await Inventory.findOne({
@@ -494,6 +506,7 @@ export const returnSaleItems = asyncHandler(async (req: Request, res: Response) 
             }], { session });
         }
 
+        await salesOrder.save({ session });
         await session.commitTransaction();
 
         return res.status(200).json(

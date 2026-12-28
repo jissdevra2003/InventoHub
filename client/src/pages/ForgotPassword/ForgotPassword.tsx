@@ -15,7 +15,7 @@ import {
     ShieldCheck,
 } from "lucide-react";
 
-import api from "../lib/api";
+import api from "../../lib/api";
 import {
     emailStepSchema,
     otpStepSchema,
@@ -23,11 +23,11 @@ import {
     type EmailStepData,
     //type OtpStepData,
     type NewPasswordData,
-} from "../schemas/forgotPassword.schema";
+} from "../../schemas/forgotPassword.schema";
 
-import BrandingPanel from "../components/auth/BrandingPanel";
-import Input from "../components/ui/Input";
-import Button from "../components/ui/Button";
+import BrandingPanel from "../../components/auth/BrandingPanel";
+import Input from "../../components/ui/Input";
+import Button from "../../components/ui/Button";
 
 
 // ────────────────────────────────────────────────────────
@@ -560,3 +560,4 @@ export default function ForgotPassword() {
         </div>
     );
 }
+

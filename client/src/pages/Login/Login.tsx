@@ -5,11 +5,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate, Link } from "react-router-dom";
 import { Boxes, AlertCircle, CheckCircle2, Mail, Lock, Eye, EyeOff } from "lucide-react";
 
-import { loginSchema, type LoginFormData } from "../schemas/login.schema";
-import useAuthStore from "../stores/authStore";
-import BrandingPanel from "../components/auth/BrandingPanel";
-import Input from "../components/ui/Input";
-import Button from "../components/ui/Button";
+import { loginSchema, type LoginFormData } from "../../schemas/login.schema";
+import useAuthStore from "../../stores/authStore";
+import BrandingPanel from "../../components/auth/BrandingPanel";
+import Input from "../../components/ui/Input";
+import Button from "../../components/ui/Button";
 
 
 // ────────────────────────────────────────────────────────
@@ -206,3 +206,4 @@ export default function Login() {
         </div>
     );
 }
+

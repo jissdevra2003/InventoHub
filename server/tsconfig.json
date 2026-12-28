@@ -1,23 +1,23 @@
 {
   "compilerOptions": {
-    "ignoreDeprecations": "5.0",
-    "module": "commonjs",
+    "module": "node16",
     "target": "es2020",
-    "moduleResolution": "node",
+    "moduleResolution": "node16",
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "resolveJsonModule": true,
     "strict": true,
     "verbatimModuleSyntax": false,
-
     "outDir": "dist",
     "rootDir": "src",
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
   "include": [
-  "src/**/*",     // Check everything in src
-  "./*.ts"        // Check .ts files in the root directory
-],
-  "exclude": ["node_modules"]
+    "src/**/*", // Check everything in src
+     // Check .ts files in the root directory
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }

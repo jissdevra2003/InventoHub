@@ -1,0 +1,283 @@
+/* ═══════════════════════════════════════════════════════════
+   Shops Page — Obsidian & Sapphire Dark Theme
+   ═══════════════════════════════════════════════════════════ */
+
+.shops-container {
+    padding: 24px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    max-width: 1400px;
+    min-height: 100%;
+}
+
+.shops-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.shops-title {
+    font-size: 1.625rem;
+    font-weight: 700;
+    color: var(--dash-text);
+    letter-spacing: -0.02em;
+    margin: 0;
+}
+
+/* ── Stats Row ── */
+.shops-stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+@media (max-width: 768px) {
+    .shops-stats-row { grid-template-columns: 1fr; }
+}
+
+.shop-stat-card {
+    background: var(--dash-surface);
+    border: 1px solid var(--dash-border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    transition: all 0.25s ease;
+}
+.shop-stat-card:hover {
+    border-color: rgba(99, 102, 241, 0.25);
+    transform: translateY(-2px);
+}
+
+.shop-stat-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.shop-stat-info h4 {
+    margin: 0 0 2px 0;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--dash-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.shop-stat-info p {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--dash-text);
+    letter-spacing: -0.02em;
+}
+
+/* ── Grid ── */
+.shops-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 18px;
+}
+
+/* ── Shop Card ── */
+.shop-card {
+    background: var(--dash-surface);
+    border: 1px solid var(--dash-border);
+    border-radius: 16px;
+    overflow: hidden;
+    transition: all 0.25s ease;
+    position: relative;
+}
+.shop-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #6366f1, #818cf8);
+    opacity: 0;
+    transition: opacity 0.25s;
+}
+.shop-card:hover {
+    border-color: rgba(99, 102, 241, 0.3);
+    transform: translateY(-3px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+}
+.shop-card:hover::before { opacity: 1; }
+
+.shop-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 20px 20px 14px;
+}
+
+.shop-card-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(129,140,248,0.1));
+    border: 1px solid rgba(99,102,241,0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #818cf8;
+}
+
+.shop-card-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.shop-card-body {
+    padding: 0 20px 20px;
+}
+
+.shop-card-name {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    color: var(--dash-text);
+    margin: 0 0 4px 0;
+}
+
+.shop-card-location {
+    font-size: 0.8125rem;
+    color: var(--dash-text-muted);
+    margin: 0 0 16px 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.shop-card-divider {
+    border: none;
+    border-top: 1px solid var(--dash-border);
+    margin: 0 0 14px 0;
+}
+
+.shop-card-members-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--dash-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin: 0 0 10px 0;
+}
+
+.shop-member-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+}
+
+.shop-member-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.shop-member-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #6366f1, #818cf8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: #fff;
+    flex-shrink: 0;
+}
+
+.shop-member-name {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--dash-text);
+}
+
+.shop-member-email {
+    font-size: 0.725rem;
+    color: var(--dash-text-muted);
+}
+
+.shop-member-remove {
+    background: none;
+    border: none;
+    color: var(--dash-text-muted);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 5px;
+    transition: color 0.15s;
+    display: flex;
+}
+.shop-member-remove:hover { color: #f43f5e; }
+
+.shop-card-add-member {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    margin-top: 10px;
+    padding: 8px 12px;
+    background: rgba(99,102,241,0.06);
+    border: 1px dashed rgba(99,102,241,0.25);
+    border-radius: 8px;
+    color: #818cf8;
+    font-size: 0.8125rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.shop-card-add-member:hover {
+    background: rgba(99,102,241,0.12);
+    border-color: rgba(99,102,241,0.4);
+}
+
+/* ── Empty ── */
+.shops-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 64px 24px;
+    gap: 12px;
+    background: var(--dash-surface);
+    border: 1px solid var(--dash-border);
+    border-radius: 16px;
+}
+.shops-empty-icon {
+    width: 60px; height: 60px;
+    border-radius: 16px;
+    background: rgba(99,102,241,0.1);
+    display: flex; align-items: center; justify-content: center;
+    color: #6366f1;
+}
+.shops-empty h3 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--dash-text); }
+.shops-empty p  { margin: 0; font-size: 0.875rem; color: var(--dash-text-muted); }
+
+/* ── Skeleton ── */
+.shops-skeleton {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 18px;
+}
+.shop-card-skeleton {
+    height: 220px;
+    border-radius: 16px;
+    background: linear-gradient(90deg, #162036 25%, #1c2a45 50%, #162036 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s infinite;
+}
+
+@media (max-width: 768px) {
+    .shops-container { padding: 16px; gap: 16px; }
+    .shops-title { font-size: 1.25rem; }
+}

@@ -1,33 +1,69 @@
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
-  //Package,
   Warehouse,
-  Truck,
   ShoppingCart,
-  BarChart3,
-  Settings,
+  ClipboardList,
+  ArrowLeftRight,
+  Package,
+  Store,
   Users as UsersIcon,
+  Users2,
+  BarChart3,
   Boxes,
   LogOut,
   User as UserIcon,
+  Settings,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import useAuthStore from "@/stores/authStore";
 
 // ─── Sidebar Navigation ───
-// WHY a separate component? Every protected page needs this sidebar.
-// By extracting it, we write it once and reuse it in AppLayout.
+// Grouped into logical sections matching the backend feature areas.
 
-/** Each link in the sidebar menu. */
-const navItems = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/inventory", label: "Inventory", icon: Warehouse },
-  { to: "/sales-orders", label: "Orders", icon: ShoppingCart },
-  { to: "/suppliers", label: "Shipments", icon: Truck },
-  { to: "/products", label: "Analytics", icon: BarChart3 },
-  { to: "/settings", label: "Settings", icon: Settings },
-  { to: "/users", label: "Team", icon: UsersIcon },
+interface NavItem {
+  to: string;
+  label: string;
+  icon: React.ElementType;
+}
+
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+const navGroups: NavGroup[] = [
+  {
+    label: "Core",
+    items: [
+      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { to: "/inventory",  label: "Inventory", icon: Warehouse },
+      { to: "/products",   label: "Products",  icon: Package },
+    ],
+  },
+  {
+    label: "Transactions",
+    items: [
+      { to: "/sales-orders",    label: "Sales Orders",    icon: ShoppingCart },
+      { to: "/purchase-orders", label: "Purchase Orders", icon: ClipboardList },
+      { to: "/transfers",       label: "Transfers",       icon: ArrowLeftRight },
+    ],
+  },
+  {
+    label: "Partners & Outlets",
+    items: [
+      { to: "/suppliers", label: "Suppliers", icon: Users2 },
+      { to: "/shops",     label: "Shops",     icon: Store },
+    ],
+  },
+  {
+    label: "Reports & System",
+    items: [
+      { to: "/analytics", label: "Analytics", icon: BarChart3 },
+      { to: "/users",     label: "Team",      icon: UsersIcon },
+      { to: "/settings",  label: "Settings",  icon: Settings },
+    ],
+  },
 ];
 
 export default function Sidebar() {
@@ -36,18 +72,12 @@ export default function Sidebar() {
   const { user, logout } = useAuthStore();
 
   const handleLogout = async () => {
-    try {
-      await logout();
-      navigate("/login");
-    } catch {
-      // Even if the API call fails, redirect to login
-      navigate("/login");
-    }
+    try { await logout(); } catch { /* ignore */ }
+    navigate("/login");
   };
 
   return (
     <aside
-      className="sidebar-dark"
       style={{
         width: 240,
         display: "flex",
@@ -64,7 +94,8 @@ export default function Sidebar() {
           display: "flex",
           alignItems: "center",
           gap: 12,
-          padding: "24px 24px 20px",
+          padding: "22px 20px 16px",
+          borderBottom: "1px solid #1e2d4a",
         }}
       >
         <div
@@ -83,7 +114,7 @@ export default function Sidebar() {
         </div>
         <span
           style={{
-            fontSize: "1.125rem",
+            fontSize: "1.0625rem",
             fontWeight: 700,
             color: "#e8edf5",
             letterSpacing: "-0.02em",
@@ -93,94 +124,115 @@ export default function Sidebar() {
         </span>
       </div>
 
-      {/* ── Navigation Links ── */}
-      <nav style={{ flex: 1, overflowY: "auto", padding: "8px 12px" }}>
-        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-          {navItems.map(({ to, label, icon: Icon }) => {
-            const isActive =
-              location.pathname === to ||
-              location.pathname.startsWith(to + "/");
+      {/* ── Navigation Groups ── */}
+      <nav style={{ flex: 1, overflowY: "auto", padding: "10px 10px 0" }}>
+        {navGroups.map((group) => (
+          <div key={group.label} style={{ marginBottom: 6 }}>
+            <p
+              style={{
+                fontSize: "0.625rem",
+                fontWeight: 700,
+                letterSpacing: "0.1em",
+                textTransform: "uppercase",
+                color: "#3a4a6a",
+                padding: "6px 14px 4px",
+                margin: 0,
+              }}
+            >
+              {group.label}
+            </p>
+            <ul
+              style={{
+                listStyle: "none",
+                padding: 0,
+                margin: 0,
+                display: "flex",
+                flexDirection: "column",
+                gap: 1,
+              }}
+            >
+              {group.items.map(({ to, label, icon: Icon }) => {
+                const isActive =
+                  location.pathname === to ||
+                  location.pathname.startsWith(to + "/");
 
-            return (
-              <li key={to}>
-                <NavLink
-                  to={to}
-                  className={cn("sidebar-nav-link")}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: "10px 16px",
-                    borderRadius: 12,
-                    fontSize: "0.875rem",
-                    fontWeight: isActive ? 600 : 500,
-                    textDecoration: "none",
-                    transition: "all 0.2s ease",
-                    color: isActive ? "#e8edf5" : "#5a6a8a",
-                    background: isActive
-                      ? "linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(99, 102, 241, 0.08))"
-                      : "transparent",
-                    borderLeft: isActive ? "3px solid #6366f1" : "3px solid transparent",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.background = "rgba(99, 102, 241, 0.08)";
-                      e.currentTarget.style.color = "#8896b3";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isActive) {
-                      e.currentTarget.style.background = "transparent";
-                      e.currentTarget.style.color = "#5a6a8a";
-                    }
-                  }}
-                >
-                  <Icon
-                    size={20}
-                    style={{
-                      flexShrink: 0,
-                      color: isActive ? "#818cf8" : "inherit",
-                    }}
-                  />
-                  <span>{label}</span>
-                </NavLink>
-              </li>
-            );
-          })}
-        </ul>
+                return (
+                  <li key={to}>
+                    <NavLink
+                      to={to}
+                      className={cn("sidebar-nav-link")}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10,
+                        padding: "8px 14px",
+                        borderRadius: 10,
+                        fontSize: "0.8375rem",
+                        fontWeight: isActive ? 600 : 500,
+                        textDecoration: "none",
+                        transition: "all 0.18s ease",
+                        color: isActive ? "#e8edf5" : "#5a6a8a",
+                        background: isActive
+                          ? "linear-gradient(135deg, rgba(99,102,241,0.18), rgba(99,102,241,0.08))"
+                          : "transparent",
+                        borderLeft: isActive
+                          ? "3px solid #6366f1"
+                          : "3px solid transparent",
+                      }}
+                      onMouseEnter={(e) => {
+                        if (!isActive) {
+                          e.currentTarget.style.background =
+                            "rgba(99,102,241,0.07)";
+                          e.currentTarget.style.color = "#8896b3";
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        if (!isActive) {
+                          e.currentTarget.style.background = "transparent";
+                          e.currentTarget.style.color = "#5a6a8a";
+                        }
+                      }}
+                    >
+                      <Icon
+                        size={17}
+                        style={{
+                          flexShrink: 0,
+                          color: isActive ? "#818cf8" : "inherit",
+                        }}
+                      />
+                      <span>{label}</span>
+                    </NavLink>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </nav>
 
       {/* ── User Profile & Logout ── */}
       <div
         style={{
-          padding: "16px",
+          padding: "14px",
           borderTop: "1px solid #1e2d4a",
           display: "flex",
           flexDirection: "column",
-          gap: 12,
+          gap: 10,
         }}
       >
-        {/* User info — clickable → Profile page */}
+        {/* User info */}
         <div
-          onClick={() => navigate("/profile")}
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 12,
-            padding: "8px",
-            cursor: "pointer",
-            borderRadius: 10,
-            transition: "background 0.2s ease",
+            gap: 10,
+            padding: "6px 4px",
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(99, 102, 241, 0.08)"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-          role="button"
-          aria-label="Go to profile"
         >
           <div
             style={{
-              width: 36,
-              height: 36,
+              width: 32,
+              height: 32,
               borderRadius: "50%",
               background: "linear-gradient(135deg, #6366f1, #818cf8)",
               display: "flex",
@@ -189,13 +241,13 @@ export default function Sidebar() {
               flexShrink: 0,
             }}
           >
-            <UserIcon size={16} color="#ffffff" />
+            <UserIcon size={14} color="#ffffff" />
           </div>
           <div style={{ overflow: "hidden", flex: 1 }}>
             <p
               style={{
                 margin: 0,
-                fontSize: "0.875rem",
+                fontSize: "0.8125rem",
                 fontWeight: 600,
                 color: "#e8edf5",
                 whiteSpace: "nowrap",
@@ -208,14 +260,15 @@ export default function Sidebar() {
             <p
               style={{
                 margin: 0,
-                fontSize: "0.75rem",
+                fontSize: "0.7rem",
                 color: "#5a6a8a",
                 whiteSpace: "nowrap",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
+                textTransform: "capitalize",
               }}
             >
-              {user?.email || ""}
+              {user?.isSuperAdmin ? "Owner" : user?.builtInRole ?? ""}
             </p>
           </div>
         </div>
@@ -228,12 +281,12 @@ export default function Sidebar() {
             display: "flex",
             alignItems: "center",
             gap: 10,
-            padding: "10px 16px",
-            borderRadius: 12,
+            padding: "9px 14px",
+            borderRadius: 10,
             border: "1px solid #1e2d4a",
             background: "transparent",
             color: "#f43f5e",
-            fontSize: "0.875rem",
+            fontSize: "0.8125rem",
             fontWeight: 500,
             cursor: "pointer",
             transition: "all 0.2s ease",
@@ -248,7 +301,7 @@ export default function Sidebar() {
             e.currentTarget.style.borderColor = "#1e2d4a";
           }}
         >
-          <LogOut size={18} />
+          <LogOut size={16} />
           <span>Log Out</span>
         </button>
       </div>

@@ -16,7 +16,7 @@ import {
   Image,
   KeyRound,
 } from "lucide-react";
-import useAuthStore from "../stores/authStore";
+import useAuthStore from "../../stores/authStore";
 
 
 // ─── Helper: generate initials from name ───
@@ -398,3 +398,4 @@ export default function Profile() {
     </div>
   );
 }
+

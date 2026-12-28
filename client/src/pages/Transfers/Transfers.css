@@ -1,0 +1,153 @@
+/* ═══════════════════════════════════════════════════════════
+   Transfers Page — Obsidian & Sapphire Dark Theme
+   ═══════════════════════════════════════════════════════════ */
+
+.tr-container {
+    padding: 24px 32px;
+    display: flex; flex-direction: column;
+    gap: 24px; max-width: 1400px; min-height: 100%;
+}
+
+.tr-header {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap; gap: 12px;
+}
+
+.tr-title {
+    font-size: 1.625rem; font-weight: 700;
+    color: var(--dash-text); letter-spacing: -0.02em; margin: 0;
+}
+
+/* ── Status Tabs ── */
+.tr-status-tabs {
+    display: flex; gap: 4px;
+    background: var(--dash-surface);
+    border: 1px solid var(--dash-border);
+    border-radius: 10px; padding: 4px;
+}
+.tr-status-tab {
+    padding: 7px 14px; border-radius: 7px; border: none;
+    font-size: 0.8125rem; font-weight: 500;
+    cursor: pointer; transition: all 0.18s ease;
+    background: transparent; color: var(--dash-text-muted); white-space: nowrap;
+}
+.tr-status-tab.active {
+    background: rgba(99,102,241,0.15); color: #818cf8; font-weight: 600;
+}
+.tr-status-tab:hover:not(.active) {
+    background: rgba(99,102,241,0.07); color: var(--dash-text-secondary);
+}
+
+/* ── Table ── */
+.tr-table-card {
+    background: var(--dash-surface); border: 1px solid var(--dash-border);
+    border-radius: 16px; overflow: hidden;
+}
+.tr-table-wrapper { overflow-x: auto; }
+.tr-table {
+    width: 100%; border-collapse: collapse; font-size: 0.875rem;
+}
+.tr-table thead th {
+    text-align: left; padding: 13px 18px;
+    font-size: 0.75rem; font-weight: 600;
+    color: var(--dash-text-muted); text-transform: uppercase;
+    letter-spacing: 0.05em; border-bottom: 1px solid var(--dash-border);
+    white-space: nowrap; background: rgba(0,0,0,0.12);
+}
+.tr-table tbody tr {
+    transition: background 0.15s ease;
+    border-bottom: 1px solid var(--dash-border); cursor: pointer;
+}
+.tr-table tbody tr:last-child { border-bottom: none; }
+.tr-table tbody tr:hover { background: var(--dash-surface-hover); }
+.tr-table tbody td {
+    padding: 14px 18px; color: var(--dash-text-secondary); white-space: nowrap;
+}
+
+/* ── Transfer Status Badges ── */
+.status-badge-tr {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 20px;
+    font-size: 0.75rem; font-weight: 600; white-space: nowrap;
+}
+.status-badge-tr.pending    { background: rgba(245,158,11,0.12); color: #f59e0b; border: 1px solid rgba(245,158,11,0.25); }
+.status-badge-tr.in_transit { background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.25); }
+.status-badge-tr.completed  { background: rgba(16,185,129,0.12); color: #10b981; border: 1px solid rgba(16,185,129,0.25); }
+.status-badge-tr.cancelled  { background: rgba(100,116,139,0.12); color: #64748b; border: 1px solid rgba(100,116,139,0.25); }
+
+/* ── Shop Flow Arrow ── */
+.shop-flow {
+    display: flex; align-items: center; gap: 8px; font-size: 0.8125rem;
+}
+.shop-flow-name { font-weight: 600; color: var(--dash-text); }
+.shop-flow-arrow { color: #818cf8; font-size: 1rem; }
+
+/* ── Transfer Detail ── */
+.tr-detail-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+    z-index: 1000; display: flex; justify-content: flex-end;
+}
+.tr-detail-panel {
+    width: 440px; max-width: 95vw; height: 100%;
+    background: var(--dash-surface); border-left: 1px solid var(--dash-border);
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: -20px 0 60px rgba(0,0,0,0.5);
+}
+.tr-detail-header {
+    padding: 20px 24px; border-bottom: 1px solid var(--dash-border);
+    display: flex; align-items: flex-start; justify-content: space-between;
+}
+.tr-detail-body { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+.tr-detail-actions {
+    padding: 16px 24px; border-top: 1px solid var(--dash-border);
+    display: flex; gap: 10px; flex-wrap: wrap;
+}
+
+/* ── Timeline Steps ── */
+.tr-timeline {
+    display: flex; flex-direction: column; gap: 0;
+}
+.tr-timeline-step {
+    display: flex; gap: 14px; align-items: flex-start; position: relative;
+    padding-bottom: 16px;
+}
+.tr-timeline-step:last-child { padding-bottom: 0; }
+.tr-timeline-step:not(:last-child)::before {
+    content: "";
+    position: absolute; left: 11px; top: 24px;
+    width: 2px; bottom: 0;
+    background: var(--dash-border);
+}
+.tr-timeline-dot {
+    width: 24px; height: 24px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 1px;
+    border: 2px solid var(--dash-border);
+    background: var(--dash-surface);
+    font-size: 0.6875rem; font-weight: 700;
+}
+.tr-timeline-dot.done { background: #10b981; border-color: #10b981; color: #fff; }
+.tr-timeline-dot.active { background: #6366f1; border-color: #6366f1; color: #fff; }
+.tr-timeline-label { font-size: 0.8125rem; font-weight: 600; color: var(--dash-text); }
+.tr-timeline-sub   { font-size: 0.75rem; color: var(--dash-text-muted); }
+
+/* ── Empty ── */
+.tr-empty {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 64px 24px; gap: 12px;
+}
+.tr-empty-icon {
+    width: 60px; height: 60px; border-radius: 16px;
+    background: rgba(99,102,241,0.1);
+    display: flex; align-items: center; justify-content: center; color: #6366f1;
+}
+.tr-empty h3 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--dash-text); }
+.tr-empty p  { margin: 0; font-size: 0.875rem; color: var(--dash-text-muted); }
+
+@media (max-width: 768px) {
+    .tr-container { padding: 16px; gap: 16px; }
+    .tr-title { font-size: 1.25rem; }
+}

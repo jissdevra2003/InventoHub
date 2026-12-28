@@ -5,19 +5,19 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, ArrowLeft, CheckCircle2, Boxes, AlertCircle } from "lucide-react";
 
-import api from "../lib/api";
-import useAuthStore from "../stores/authStore";
+import api from "../../lib/api";
+import useAuthStore from "../../stores/authStore";
 import {
     registerSchema,
     ownerSchema,
     marketSchema,
     type RegisterFormData,
-} from "../schemas/register.schema";
+} from "../../schemas/register.schema";
 
-import Step1Owner from "../components/register/Step1Owner";
-import Step2Market from "../components/register/Step2Market";
-import BrandingPanel from "../components/auth/BrandingPanel";
-import Button from "../components/ui/Button";
+import Step1Owner from "../../components/register/Step1Owner";
+import Step2Market from "../../components/register/Step2Market";
+import BrandingPanel from "../../components/auth/BrandingPanel";
+import Button from "../../components/ui/Button";
 
 
 // ────────────────────────────────────────────────────────
@@ -303,3 +303,4 @@ export default function Register() {
         </div>
     );
 }
+

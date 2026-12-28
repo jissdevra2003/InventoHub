@@ -8,6 +8,7 @@ export interface ISaleItem {
   product_name?: string;   // snapshot (keeps historical name)
   sku?: string;            // snapshot
   quantity: number;
+  returned_quantity?: number; // tracks cumulative units returned across partial returns
   selling_price: number;   // per unit
   total?: number;          // computed: quantity * selling_price
 }
@@ -47,6 +48,7 @@ const SaleItemSchema = new Schema<ISaleItem>(
     sku: { type: String, trim: true },
 
     quantity: { type: Number, required: true, min: 1 },
+    returned_quantity: { type: Number, default: 0, min: 0 },
     selling_price: { type: Number, required: true, min: 0 },
 
     total: { type: Number, required: true, min: 0 }

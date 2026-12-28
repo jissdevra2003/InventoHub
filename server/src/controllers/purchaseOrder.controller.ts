@@ -152,7 +152,8 @@ export const getPurchaseOrderById = asyncHandler(async (req: Request, res: Respo
     }
 
     const ownerAccess = user.isSuperAdmin && user.permissions?.includes("*");
-    if (!ownerAccess && user.builtInRole !== "admin" && !user.assignedShopsId.includes(purchaseOrder.shop_id.toString())) {
+    const poShopId = ((purchaseOrder.shop_id as any)?._id ?? purchaseOrder.shop_id).toString();
+    if (!ownerAccess && user.builtInRole !== "admin" && !user.assignedShopsId.includes(poShopId)) {
         throw new ApiError(403, "Access denied. You are not assigned to this shop's purchase order.");
     }
 

@@ -19,8 +19,8 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import api from "../lib/api";
-import useAuthStore from "../stores/authStore";
+import api from "../../lib/api";
+import useAuthStore from "../../stores/authStore";
 import { ALL_PERMISSIONS } from "./teamPermissions";
 
 // ─── Types ─────────────────────────────────────────────────
@@ -351,7 +351,7 @@ export default function Team() {
   const fetchMembers = useCallback(async () => {
     setLoading(true);
     try {
-      const params: any = { page };
+      const params: { page: number; role?: string } = { page };
       if (roleFilter !== "ALL") params.role = roleFilter;
       const res = await api.get("/api/users/listUsers", { params });
       setMembers(res.data.data.users || []);
@@ -648,3 +648,4 @@ export default function Team() {
     </div>
   );
 }
+

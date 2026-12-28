@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Boxes, AlertCircle, CheckCircle2, User, AtSign, Lock, Eye, EyeOff } from "lucide-react";
-import api from "../lib/api";
-import BrandingPanel from "../components/auth/BrandingPanel";
-import Input from "../components/ui/Input";
-import Button from "../components/ui/Button";
+import api from "../../lib/api";
+import BrandingPanel from "../../components/auth/BrandingPanel";
+import Input from "../../components/ui/Input";
+import Button from "../../components/ui/Button";
 
 export default function AcceptInvite() {
   const [searchParams] = useSearchParams();
@@ -211,3 +211,4 @@ export default function AcceptInvite() {
     </div>
   );
 }
+

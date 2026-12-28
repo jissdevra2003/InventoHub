@@ -42,7 +42,7 @@ export const registerValidator = z.object({
           name: z.string().regex(/^[a-zA-Z\s]{3,30}$/, "Name must be 3-30 characters long and can only contain letters and spaces"),
           phone: z.string().regex(/^(?:\+91)?[6-9]\d{9}$/, "Phone number must be 10 digits (optionally prefixed with +91)"),
           email: z.email(),
-          password: z.string().regex(/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/, "Password must be at least 8 characters long and contain at least one letter and one number"),
+          password: z.string().regex(/^(?=.*[A-Za-z])(?=.*\d)\S{8,}$/, "Password must be at least 8 characters long and contain at least one letter and one number"),
           address: z.string().optional(),   
           profile_image: z.url().optional()
     })

@@ -181,8 +181,8 @@ export const getTransferById = asyncHandler(async (req: Request, res: Response) 
 
     // Non-admins must be assigned to either shop
     if (!ownerBypass(user) && user.builtInRole !== "admin") {
-        const fromId = transfer.from_shop_id.toString();
-        const toId   = transfer.to_shop_id.toString();
+        const fromId = ((transfer.from_shop_id as any)?._id ?? transfer.from_shop_id).toString();
+        const toId   = ((transfer.to_shop_id as any)?._id ?? transfer.to_shop_id).toString();
         if (!user.assignedShopsId.includes(fromId) && !user.assignedShopsId.includes(toId)) {
             throw new ApiError(403, "Access denied. You are not assigned to either shop in this transfer.");
         }
@@ -322,7 +322,7 @@ export const completeTransfer = asyncHandler(async (req: Request, res: Response)
                 from_shop_id: transfer.from_shop_id,
                 to_shop_id: transfer.to_shop_id,
             },
-        ], { session });
+        ], { session, ordered: true });
 
         // ── 4. Mark transfer as completed ──
         transfer.status = "completed";

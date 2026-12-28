@@ -20,7 +20,7 @@ const newPasswordBaseSchema = z.object({
     newPassword: z
         .string()
         .regex(
-            /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/,
+            /^(?=.*[A-Za-z])(?=.*\d)\S{8,}$/,
             "Password must be 8+ characters with at least one letter and one number"
         ),
     confirmPassword: z.string(),

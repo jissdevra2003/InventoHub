@@ -140,7 +140,7 @@ export const removeUserFromShop = asyncHandler(async (req: Request, res: Respons
     const userId = user._id;
 
     // prevent removing self
-    if(userId === req.user!.userId){
+    if (userId.toString() === req.user!.userId) {
         throw new ApiError(400, "You cannot remove yourself from the shop");
     }
 

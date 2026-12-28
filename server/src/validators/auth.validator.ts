@@ -46,7 +46,7 @@ export const userRegisterValidator = z.object({
   email: z.email("Invalid email"),
 
   password: z.string()
-    .regex(/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/, "Password must be 8+ characters with at least one letter and one number"),
+    .regex(/^(?=.*[A-Za-z])(?=.*\d)\S{8,}$/, "Password must be 8+ characters with at least one letter and one number"),
 
   phone: z.string()
     .regex(/^(?:\+91)?[6-9]\d{9}$/, "Invalid phone number")
@@ -70,7 +70,7 @@ export const resetPasswordValidator = z.object({
   email: z.email("Invalid email format"),
   otp: z.string().regex(/^\d{6}$/, "OTP must be exactly 6 digits"),
   newPassword: z.string()
-    .regex(/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/, "Password must be 8+ characters with at least one letter and one number"),
+    .regex(/^(?=.*[A-Za-z])(?=.*\d)\S{8,}$/, "Password must be 8+ characters with at least one letter and one number"),
   confirmPassword: z.string(),
 }).refine(
   (data) => data.newPassword === data.confirmPassword,

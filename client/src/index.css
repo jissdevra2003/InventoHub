@@ -54,3 +54,17 @@ body {
 #root {
   min-height: 100vh;
 }
+/* -- CSS Variables -- */
+:root {
+    --dash-bg: #0f1729;
+    --dash-surface: #162036;
+    --dash-surface-hover: #1c2a45;
+    --dash-border: #1e2d4a;
+    --dash-text: #e8edf5;
+    --dash-text-secondary: #8896b3;
+    --dash-text-muted: #5a6a8a;
+    --chart-grid: #1e2d4a;
+    --chart-axis: #5a6a8a;
+    --dash-accent: #6366f1;
+    --dash-glow: rgba(99, 102, 241, 0.15);
+}

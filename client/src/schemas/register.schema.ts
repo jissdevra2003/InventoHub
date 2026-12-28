@@ -32,7 +32,7 @@ export const ownerSchema = z
             .string()
             .min(1, "Password is required")
             .regex(
-                /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/,
+                /^(?=.*[A-Za-z])(?=.*\d)\S{8,}$/,
                 "Min 8 characters with at least one letter and one number"
             ),
         confirmPassword: z.string().min(1, "Please confirm your password"),
