@@ -20,6 +20,28 @@ import { sendEmail } from '../utils/sendEmail';
 
 const isProduction = process.env.NODE_ENV?.toLowerCase() === 'production';
 
+const MARKET_PROFILE_FIELDS =
+  "market_name market_email market_phone logoUrl address city state country postal_code gstNumber industryType currency timezone";
+
+const formatMarketResponse = (m: any) => ({
+  id: m._id,
+  name: m.market_name,
+  email: m.market_email,
+  market_name: m.market_name,
+  market_email: m.market_email,
+  market_phone: m.market_phone,
+  logoUrl: m.logoUrl,
+  address: m.address,
+  city: m.city,
+  state: m.state,
+  country: m.country,
+  postal_code: m.postal_code,
+  gstNumber: m.gstNumber,
+  industryType: m.industryType,
+  currency: m.currency,
+  timezone: m.timezone,
+});
+
 const generateToken = (user_id: string, market_id: string): string => {
   const tokenPayload = { user_id, market_id };
   // Generate JWT token with user_id and market_id
@@ -207,7 +229,7 @@ export const Login = asyncHandler(async (req: Request, res: Response) => {
   //lean() method return plain javascript object
   const user = await User.findOne({ email })
     .select("name username email password isActive status isSuperAdmin builtInRole customRole permissions assignedShops_id market_id")
-    .populate("market_id", "market_name market_email")
+    .populate("market_id", MARKET_PROFILE_FIELDS)
     .lean() as any;
 
   if (!user) {
@@ -260,10 +282,7 @@ export const Login = asyncHandler(async (req: Request, res: Response) => {
           permissions: user.permissions || [],
           assignedShops_id: user.assignedShops_id || [],
         },
-        market: {
-          id: user.market_id._id,
-          name: user.market_id.market_name
-        }
+        market: formatMarketResponse(user.market_id)
       })
     );
 
@@ -293,7 +312,9 @@ export const GetUserProfile = asyncHandler(async (req: Request, res: Response) =
     throw new ApiError(401, "Unauthorized");
   }
 
-  const user = await User.findById(userId).select("-password -reset_token -reset_token_expiry -__v").populate("market_id", "market_name market_email")
+  const user = await User.findById(userId)
+    .select("-password -reset_token -reset_token_expiry -__v")
+    .populate("market_id", MARKET_PROFILE_FIELDS)
 
   if (!user) {
     throw new ApiError(404, "User not found")
@@ -323,11 +344,7 @@ export const GetUserProfile = asyncHandler(async (req: Request, res: Response) =
       address: user.address,
     },
     market: user.market_id
-      ? {
-        id: (user.market_id as any)._id,
-        name: (user.market_id as any).market_name,
-        email: (user.market_id as any).market_email
-      }
+      ? formatMarketResponse(user.market_id)
       : null,
   };
   return res.status(200)

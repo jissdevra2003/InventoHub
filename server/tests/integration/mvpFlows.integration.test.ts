@@ -482,6 +482,37 @@ describe('MVP Backend Flows, Consistency, Security & Analytics', () => {
     expect(meRes.body.data.user.builtInRole).toBe('manager');
     expect(meRes.body.data.user.isSuperAdmin).toBe(false);
 
+    // Owner updates market profile; subsequent /me reload returns all saved market fields
+    const patchMarket = await request(app)
+      .patch('/api/market/profile')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        market_phone: '9876500001',
+        industryType: 'Retail',
+        address: '101 Main Road',
+        city: 'Ujjain',
+        state: 'Madhya Pradesh',
+        postal_code: '456001',
+        currency: 'INR',
+        timezone: 'Asia/Kolkata',
+      });
+    expect(patchMarket.status).toBe(200);
+
+    const ownerMeAfterReload = await request(app)
+      .get('/api/users/me')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(ownerMeAfterReload.status).toBe(200);
+    expect(ownerMeAfterReload.body.data.market).toMatchObject({
+      market_phone: '9876500001',
+      industryType: 'Retail',
+      address: '101 Main Road',
+      city: 'Ujjain',
+      state: 'Madhya Pradesh',
+      postal_code: '456001',
+      currency: 'INR',
+      timezone: 'Asia/Kolkata',
+    });
+
     // ListUsers, disable, enable
     const listRes = await request(app).get('/api/users/listUsers').set('Authorization', `Bearer ${ownerToken}`);
     expect(listRes.status).toBe(200);
