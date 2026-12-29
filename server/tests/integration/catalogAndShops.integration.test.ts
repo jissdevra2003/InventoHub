@@ -181,6 +181,9 @@ describe('Shops, Products, Suppliers, Market & Invites integration flows', () =>
       contact_number: '9911223344',
       supplier_type: 'Manufacturer',
       lead_time: 2,
+      address: '42 Industrial Estate',
+      city: 'Indore',
+      payment_terms: 'Net 30',
       total_purchased: 50000,
       outstanding_balance: 10000,
     });
@@ -211,6 +214,12 @@ describe('Shops, Products, Suppliers, Market & Invites integration flows', () =>
       .set('Authorization', `Bearer ${ownerToken}`);
     expect(searchRes.status).toBe(200);
     expect(searchRes.body.data.suppliers).toHaveLength(1);
+    expect(searchRes.body.data.suppliers[0]).toMatchObject({
+      address: '42 Industrial Estate',
+      city: 'Indore',
+      payment_terms: 'Net 30',
+      total_purchased: 50000,
+    });
 
     const analyticsRes = await request(app)
       .get('/api/suppliers/analytics')

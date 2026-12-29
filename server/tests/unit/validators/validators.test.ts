@@ -162,19 +162,28 @@ describe('Zod Validators', () => {
   });
 
   describe('inventory.validator & assignProductToShop.validator', () => {
-    it('requires positive integer quantity for inventory adjustments', () => {
+    it('requires positive integer quantity and reason for inventory adjustments', () => {
       expect(
         updateInventoryValidator.safeParse({
           shopId: 'shop1',
           productId: 'prod1',
           quantity: 5,
+          reason: 'Damaged items',
         }).success
       ).toBe(true);
       expect(
         updateInventoryValidator.safeParse({
           shopId: 'shop1',
           productId: 'prod1',
+          quantity: 5,
+        }).success
+      ).toBe(false);
+      expect(
+        updateInventoryValidator.safeParse({
+          shopId: 'shop1',
+          productId: 'prod1',
           quantity: 0,
+          reason: 'Zero check',
         }).success
       ).toBe(false);
     });

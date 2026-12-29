@@ -1,37 +1,59 @@
 // ─── Shared TypeScript types for API data ───
-// These match the shapes returned by the backend.
-// WHY? A single source of truth — every component uses the same types.
-
 import type { UserRole } from "./roles";
 
-/** The logged-in user object returned by the auth endpoints. */
 export interface User {
-  _id: string;
+  _id?: string;
+  id?: string;
   username: string;
   name: string;
   email: string;
   phone?: string;
   builtInRole?: UserRole;
   customRole?: string;
+  role?: string;
   permissions: string[];
   isSuperAdmin: boolean;
   assignedShops_id?: string[];
-  market_id: string;
+  market_id?: string;
   profile_image?: string;
   address?: string;
-  isActive: boolean;
+  isActive?: boolean;
   status: "invited" | "active" | "disabled";
 }
 
-/** A shop document from the backend. */
+export interface Market {
+  id?: string;
+  _id?: string;
+  name?: string;
+  market_name?: string;
+  email?: string;
+  market_email?: string;
+  market_phone?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  postal_code?: string;
+  gstNumber?: string;
+  industryType?: string;
+  currency?: string;
+  timezone?: string;
+}
+
 export interface Shop {
   _id: string;
   name: string;
-  location?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  postal_code?: string;
+  contact_number?: string;
+  contact_email?: string;
   market_id: string;
+  isActive?: boolean;
 }
 
-/** Standard API response wrapper (your backend wraps data in this shape). */
 export interface ApiResponse<T> {
   success: boolean;
   message: string;

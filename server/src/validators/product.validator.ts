@@ -16,6 +16,7 @@ export const productCreateValidator = z.object({
   description: z.string().max(500).optional(),
 
   category: z.string().max(50).optional(),
+  category_id: z.string().min(1).nullable().optional(),
 
   unit: z.string().max(20).optional(), // pcs, kg, box
 

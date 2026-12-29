@@ -258,8 +258,6 @@ export const forgotPassword = asyncHandler(async (req: Request, res: Response) =
     `,
   });
 
-  console.log(`📧 OTP sent to ${email}: ${otp}`); // dev log
-
   return res.status(200).json(
     new ApiResponse(200, "If an account with that email exists, an OTP has been sent.")
   );

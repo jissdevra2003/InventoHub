@@ -37,14 +37,18 @@ const inventorySchema = new Schema<IInventory>({
     quantity: {
         type: Number,
         required: true,
-        default: 0
+        default: 0,
+        min: 0
     },
 
     min_stock: {
         type: Number,
         required: false,
+        min: 0
     }
 
 }, { timestamps: true });
+
+inventorySchema.index({ market_id: 1, shop_id: 1, product_id: 1 }, { unique: true });
 
 export const Inventory = mongoose.models.Inventory || mongoose.model<IInventory>("Inventory", inventorySchema);

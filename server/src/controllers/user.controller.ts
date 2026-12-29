@@ -206,7 +206,7 @@ export const Login = asyncHandler(async (req: Request, res: Response) => {
   // Optimize: use lean() to skip heavy Mongoose document instantiation
   //lean() method return plain javascript object
   const user = await User.findOne({ email })
-    .select("email password isActive status role market_id")
+    .select("name username email password isActive status isSuperAdmin builtInRole customRole permissions assignedShops_id market_id")
     .populate("market_id", "market_name market_email")
     .lean() as any;
 
@@ -251,8 +251,14 @@ export const Login = asyncHandler(async (req: Request, res: Response) => {
         token,
         user: {
           id: user._id,
+          name: user.name,
+          username: user.username,
           email: user.email,
-          role: user.role
+          role: user.customRole || user.builtInRole,
+          builtInRole: user.builtInRole,
+          isSuperAdmin: user.isSuperAdmin,
+          permissions: user.permissions || [],
+          assignedShops_id: user.assignedShops_id || [],
         },
         market: {
           id: user.market_id._id,
@@ -309,6 +315,8 @@ export const GetUserProfile = asyncHandler(async (req: Request, res: Response) =
       phone: user.phone,
       status: user.status,
       role: user.customRole || user.builtInRole,
+      builtInRole: user.builtInRole,
+      isSuperAdmin: user.isSuperAdmin,
       permissions: user.permissions || [],
       assignedShops_id: user.assignedShops_id,
       profile_image: user.profile_image,
@@ -458,12 +466,14 @@ export const AcceptInvite = asyncHandler(async (req: Request, res: Response) => 
     throw new ApiError(400, "Username already taken");
   }
 
+  const isBuiltInRole = ["admin", "manager", "staff"].includes(invite.role);
   await User.create({
     email: invite.email,
     name,
     username,
     password,
     market_id: invite.market_id,
+    builtInRole: isBuiltInRole ? invite.role : undefined,
     customRole: invite.role,
     permissions: invite.permissions,
     assignedShops_id: invite.assignedShops_id || [],

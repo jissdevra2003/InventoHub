@@ -1,389 +1,321 @@
 import "./Dashboard.css";
+import { useEffect, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import {
-    Package,
-    DollarSign,
-    TrendingUp,
-    AlertTriangle,
-    Info,
+  Package,
+  Boxes,
+  TrendingUp,
+  AlertTriangle,
+  Store,
+  Calendar,
+  RefreshCw,
 } from "lucide-react";
 import {
-    LineChart,
-    Line,
-    XAxis,
-    YAxis,
-    CartesianGrid,
-    Tooltip,
-    ResponsiveContainer,
-    Legend,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
 } from "recharts";
+import api from "../../lib/api";
 
-
-// ─── Dummy Data ─────────────────────────────────────────
-
-const statsData = [
-    {
-        title: "Total Stock",
-        value: "14,352",
-        unit: "units",
-        change: "+3.1%",
-        positive: true,
-        icon: Package,
-        color: "#6366f1",      // indigo
-        bgColor: "#6366f115",
-    },
-    {
-        title: "Stock Value",
-        value: "$892,104",
-        unit: "",
-        change: "+1.2%",
-        positive: true,
-        icon: DollarSign,
-        color: "#10b981",      // emerald
-        bgColor: "#10b98115",
-    },
-    {
-        title: "Revenue (MTD)",
-        value: "$56,780",
-        unit: "",
-        change: "+15.8%",
-        positive: true,
-        icon: TrendingUp,
-        color: "#f43f5e",      // rose
-        bgColor: "#f43f5e15",
-    },
-    {
-        title: "Low Stock Alerts",
-        value: "28",
-        unit: "items",
-        change: "-3 items",
-        positive: false,
-        icon: AlertTriangle,
-        color: "#a855f7",      // purple
-        bgColor: "#a855f715",
-    },
-];
-
-// Generate 30 days of chart data
-const chartData = Array.from({ length: 30 }, (_, i) => {
-    const day = i + 1;
-    const baseOrders = 800 + Math.sin(day * 0.3) * 400 + Math.random() * 200;
-    const baseUnits = 1200 + Math.sin(day * 0.25) * 600 + Math.random() * 300;
-    return {
-        day: day.toString(),
-        orders: Math.round(baseOrders),
-        units: Math.round(baseUnits),
-    };
-});
-
-// Special points
-chartData[9] = { day: "10", orders: 1800, units: 2450 };
-chartData[16] = { day: "17", orders: 1600, units: 2200 };
-chartData[24] = { day: "25", orders: 1900, units: 2450 };
-
-const stockMovements = [
-    {
-        id: "1",
-        itemName: "UltraWidget Pro",
-        sku: "SK-401",
-        type: "Inbound",
-        quantity: "+Wh-A",
-        quantityNum: 500,
-        date: "28 Oct 2023 10:46 AM",
-        status: "Received",
-        statusColor: "#10b981",
-    },
-    {
-        id: "2",
-        itemName: "NeoGadget X",
-        sku: "SK-402",
-        type: "Outbound",
-        quantity: "-120",
-        quantityNum: -120,
-        date: "28 Oct 2023 10:43 AM",
-        status: "Shipped",
-        statusColor: "#f59e0b",
-    },
-    {
-        id: "3",
-        itemName: "UltraWidget Pro",
-        sku: "SK-403",
-        type: "Outbound",
-        quantity: "-120",
-        quantityNum: -120,
-        date: "28 Oct 2023 10:33 AM",
-        status: "Shipped",
-        statusColor: "#f59e0b",
-    },
-];
-
-
-// ─── Custom Tooltip ─────────────────────────────────────
-
-function CustomTooltip({ active, payload, label }: any) {
-    if (!active || !payload?.length) return null;
-    return (
-        <div className="chart-tooltip">
-            <p className="chart-tooltip-label">Day {label}</p>
-            {payload.map((entry: any, idx: number) => (
-                <p key={idx} className="chart-tooltip-value" style={{ color: entry.color }}>
-                    {entry.name}: {entry.value.toLocaleString()}
-                </p>
-            ))}
-        </div>
-    );
+interface ShopOption {
+  _id: string;
+  name: string;
 }
 
-
-// ─── Stat Card ──────────────────────────────────────────
-
-function StatCard({
-    title,
-    value,
-    unit,
-    change,
-    positive,
-    icon: Icon,
-    color,
-    bgColor,
-    delay = 0,
-}: {
-    title: string;
-    value: string;
-    unit: string;
-    change: string;
-    positive: boolean;
-    icon: React.ElementType;
-    color: string;
-    bgColor: string;
-    delay?: number;
-}) {
-    return (
-        <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay, ease: "easeOut" }}
-            className="dashboard-stat-card"
-        >
-            <div className="stat-card-header">
-                <div
-                    className="stat-card-icon"
-                    style={{ backgroundColor: bgColor, color }}
-                >
-                    <Icon size={20} />
-                </div>
-                <button className="stat-card-info" aria-label={`Info about ${title}`}>
-                    <Info size={16} />
-                </button>
-            </div>
-            <div className="stat-card-body">
-                <p className="stat-card-title">{title}</p>
-                <div className="stat-card-value-row">
-                    <span className="stat-card-value">{value}</span>
-                    {unit && <span className="stat-card-unit">{unit}</span>}
-                </div>
-                <span
-                    className="stat-card-change"
-                    style={{ color: positive ? "#10b981" : "#f43f5e" }}
-                >
-                    {change}
-                </span>
-            </div>
-        </motion.div>
-    );
+interface RecentMovement {
+  _id: string;
+  change_type: string;
+  quantity_changed: number;
+  previous_stock?: number;
+  new_stock?: number;
+  reason?: string;
+  createdAt: string;
+  product_id?: { name: string; sku: string };
+  shop_id?: { name: string };
+  user_id?: { name: string; email: string };
 }
 
-
-// ─── Status Badge ───────────────────────────────────────
-
-function StatusBadge({ status, color }: { status: string; color: string }) {
-    return (
-        <span
-            className="status-badge"
-            style={{
-                backgroundColor: `${color}18`,
-                color,
-                border: `1px solid ${color}30`,
-            }}
-        >
-            {status}
-        </span>
-    );
+interface DashboardData {
+  date: string;
+  scope: string;
+  totalStockUnits: number;
+  totalProducts: number;
+  totalShops: number;
+  lowStockCount: number;
+  todaySales: {
+    revenue: number;
+    orders: number;
+  };
+  recentActivity: RecentMovement[];
 }
 
+interface FlowPoint {
+  shop_name?: string;
+  shopName?: string;
+  total_in?: number;
+  total_out?: number;
+  totalIn?: number;
+  totalOut?: number;
+}
 
-// ────────────────────────────────────────────────────────
-// MAIN DASHBOARD PAGE
-// ────────────────────────────────────────────────────────
+function formatChangeType(ct: string) {
+  return ct.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 export default function Dashboard() {
-    return (
-        <div className="dashboard-container">
+  const [shops, setShops] = useState<ShopOption[]>([]);
+  const [shopId, setShopId] = useState("");
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [flow, setFlow] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-            {/* ── Page Header ── */}
-            <motion.div
-                initial={{ opacity: 0, y: -12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4 }}
-                className="dashboard-header"
-            >
-                <h1 className="dashboard-title">Inventory Overview</h1>
-            </motion.div>
+  useEffect(() => {
+    api
+      .get("/api/shops")
+      .then((res) => setShops(res.data.data || []))
+      .catch(() => setShops([]));
+  }, []);
 
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const qs = shopId ? `?shopId=${encodeURIComponent(shopId)}` : "";
+      const [statsRes, flowRes] = await Promise.all([
+        api.get(`/api/dashboard/stats${qs}`),
+        api.get(`/api/stock-ledger/flow${qs}`).catch(() => ({ data: { data: [] } })),
+      ]);
+      setData(statsRes.data.data);
+      const rawFlow = flowRes.data?.data?.shops || flowRes.data?.data || [];
+      setFlow(
+        (Array.isArray(rawFlow) ? rawFlow : []).map((f: FlowPoint) => ({
+          name: f.shopName || f.shop_name || "Shop",
+          stockIn: f.totalIn ?? f.total_in ?? 0,
+          stockOut: Math.abs(f.totalOut ?? f.total_out ?? 0),
+        }))
+      );
+    } catch (err: any) {
+      setError(err?.response?.data?.message || "Failed to load dashboard data.");
+    } finally {
+      setLoading(false);
+    }
+  }, [shopId]);
 
-            {/* ── Stat Cards ── */}
-            <div className="stats-grid">
-                {statsData.map((stat, idx) => (
-                    <StatCard key={stat.title} {...stat} delay={idx * 0.1} />
-                ))}
-            </div>
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
 
+  const cards = [
+    {
+      title: "Total Stock Units",
+      value: (data?.totalStockUnits ?? 0).toLocaleString("en-IN"),
+      sub: data?.scope || "All Shops",
+      icon: Boxes,
+      color: "#6366f1",
+      bgColor: "#6366f115",
+    },
+    {
+      title: "Active Products",
+      value: (data?.totalProducts ?? 0).toLocaleString("en-IN"),
+      sub: `${data?.totalShops ?? 0} active shops`,
+      icon: Package,
+      color: "#10b981",
+      bgColor: "#10b98115",
+    },
+    {
+      title: "Today's Sales",
+      value: `₹${(data?.todaySales?.revenue ?? 0).toLocaleString("en-IN")}`,
+      sub: `${data?.todaySales?.orders ?? 0} completed orders`,
+      icon: TrendingUp,
+      color: "#f43f5e",
+      bgColor: "#f43f5e15",
+    },
+    {
+      title: "Low Stock Alerts",
+      value: (data?.lowStockCount ?? 0).toLocaleString("en-IN"),
+      sub: "Items at or below reorder point",
+      icon: AlertTriangle,
+      color: "#a855f7",
+      bgColor: "#a855f715",
+    },
+  ];
 
-            {/* ── Sales Velocity Chart ── */}
-            <motion.div
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.4 }}
-                className="dashboard-card chart-card"
-            >
-                <div className="card-header">
-                    <h2 className="card-title">Sales Velocity (Last 30 Days)</h2>
-                    <span className="card-badge">Last today</span>
-                </div>
-
-                <div className="chart-wrapper">
-                    <ResponsiveContainer width="100%" height={320}>
-                        <LineChart data={chartData} margin={{ top: 20, right: 30, left: 10, bottom: 5 }}>
-                            <defs>
-                                <linearGradient id="ordersGradient" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="0%" stopColor="#6366f1" stopOpacity={0.3} />
-                                    <stop offset="100%" stopColor="#6366f1" stopOpacity={0} />
-                                </linearGradient>
-                                <linearGradient id="unitsGradient" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.3} />
-                                    <stop offset="100%" stopColor="#38bdf8" stopOpacity={0} />
-                                </linearGradient>
-                            </defs>
-                            <CartesianGrid
-                                strokeDasharray="3 3"
-                                stroke="var(--chart-grid)"
-                                vertical={false}
-                            />
-                            <XAxis
-                                dataKey="day"
-                                stroke="var(--chart-axis)"
-                                tick={{ fill: "var(--chart-axis)", fontSize: 12 }}
-                                tickLine={false}
-                                axisLine={{ stroke: "var(--chart-grid)" }}
-                                label={{ value: "Dates", position: "insideBottomRight", offset: -5, fill: "var(--chart-axis)", fontSize: 12 }}
-                            />
-                            <YAxis
-                                stroke="var(--chart-axis)"
-                                tick={{ fill: "var(--chart-axis)", fontSize: 12 }}
-                                tickLine={false}
-                                axisLine={false}
-                                label={{ value: "Units", angle: -90, position: "insideLeft", offset: 0, fill: "var(--chart-axis)", fontSize: 12 }}
-                            />
-                            <Tooltip content={<CustomTooltip />} />
-                            <Legend
-                                verticalAlign="top"
-                                align="left"
-                                iconType="circle"
-                                iconSize={8}
-                                wrapperStyle={{ paddingBottom: 16, fontSize: 13, color: "var(--chart-axis)" }}
-                            />
-                            <Line
-                                type="monotone"
-                                dataKey="orders"
-                                name="Orders"
-                                stroke="#6366f1"
-                                strokeWidth={2.5}
-                                dot={false}
-                                activeDot={{ r: 6, strokeWidth: 2, fill: "#6366f1" }}
-                            />
-                            <Line
-                                type="monotone"
-                                dataKey="units"
-                                name="Units"
-                                stroke="#38bdf8"
-                                strokeWidth={2.5}
-                                dot={false}
-                                activeDot={{ r: 6, strokeWidth: 2, fill: "#38bdf8" }}
-                            />
-                        </LineChart>
-                    </ResponsiveContainer>
-                </div>
-
-                {/* Peak Velocity Annotation */}
-                <div className="chart-annotation" style={{ right: "18%", top: "28%" }}>
-                    <div className="annotation-box">
-                        <span className="annotation-label">Peak Velocity</span>
-                        <span className="annotation-value">$2,450</span>
-                    </div>
-                </div>
-
-                {/* Tontips Annotation */}
-                <div className="chart-annotation" style={{ left: "35%", top: "48%" }}>
-                    <div className="annotation-box">
-                        <span className="annotation-label">Tontips</span>
-                        <span className="annotation-value">$2,450</span>
-                    </div>
-                </div>
-            </motion.div>
-
-
-            {/* ── Recent Stock Movements ── */}
-            <motion.div
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.5 }}
-                className="dashboard-card"
-            >
-                <div className="card-header">
-                    <h2 className="card-title">Recent Stock Movements</h2>
-                </div>
-
-                <div className="table-wrapper">
-                    <table className="movements-table">
-                        <thead>
-                            <tr>
-                                <th>Item Name</th>
-                                <th>SKU</th>
-                                <th>Type</th>
-                                <th>Quantity</th>
-                                <th>Date</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {stockMovements.map((movement) => (
-                                <tr key={movement.id}>
-                                    <td className="item-name-cell">{movement.itemName}</td>
-                                    <td className="sku-cell">{movement.sku}</td>
-                                    <td>
-                                        <span className={`type-label ${movement.type === "Inbound" ? "type-inbound" : "type-outbound"}`}>
-                                            {movement.type}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span
-                                            className="quantity-cell"
-                                            style={{ color: movement.quantityNum >= 0 ? "#10b981" : "#f43f5e" }}
-                                        >
-                                            {movement.quantityNum >= 0 ? "+" : ""}{movement.quantityNum}
-                                        </span>
-                                    </td>
-                                    <td className="date-cell">{movement.date}</td>
-                                    <td>
-                                        <StatusBadge status={movement.status} color={movement.statusColor} />
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </motion.div>
+  return (
+    <div className="dashboard-container">
+      {/* Header with scope & date */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: "1.5rem", fontWeight: 700, color: "var(--dash-text)" }}>
+            Dashboard
+          </h1>
+          <div style={{ display: "flex", gap: 14, marginTop: 4, fontSize: "0.8rem", color: "var(--dash-text-muted)" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+              <Store size={13} /> Scope: {data?.scope || "All Shops"}
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+              <Calendar size={13} />{" "}
+              {data?.date ? new Date(data.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Today"}
+            </span>
+          </div>
         </div>
-    );
-}
 
+        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          <select
+            className="form-select"
+            style={{ width: "auto", minWidth: 160 }}
+            value={shopId}
+            onChange={(e) => setShopId(e.target.value)}
+          >
+            <option value="">All Shops</option>
+            {shops.map((s) => (
+              <option key={s._id} value={s._id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <button className="btn-secondary" onClick={loadDashboard} disabled={loading}>
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div style={{ padding: "12px 16px", borderRadius: 10, background: "rgba(244,63,94,0.12)", color: "#fb7185", marginBottom: 16, fontSize: "0.875rem" }}>
+          {error}
+        </div>
+      )}
+
+      {/* Stat cards */}
+      <div className="dashboard-stats-grid">
+        {cards.map((stat, idx) => {
+          const Icon = stat.icon;
+          return (
+            <motion.div
+              key={stat.title}
+              className="stat-card"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.05 }}
+            >
+              <div className="stat-card-header">
+                <span className="stat-card-title">{stat.title}</span>
+                <div className="stat-card-icon" style={{ background: stat.bgColor }}>
+                  <Icon size={20} style={{ color: stat.color }} />
+                </div>
+              </div>
+              <div className="stat-card-value">{loading ? "…" : stat.value}</div>
+              <div className="stat-card-footer">
+                <span style={{ color: "var(--dash-text-muted)", fontSize: "0.78rem" }}>{stat.sub}</span>
+              </div>
+            </motion.div>
+          );
+        })}
+      </div>
+
+      {/* Stock Flow Chart */}
+      <motion.div className="chart-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
+        <div className="chart-card-header">
+          <div>
+            <h3>Inventory Flow by Shop</h3>
+            <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--dash-text-muted)" }}>
+              Total stock received vs issued (from StockLedger)
+            </p>
+          </div>
+        </div>
+        <div style={{ width: "100%", height: 260 }}>
+          {flow.length === 0 ? (
+            <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--dash-text-muted)", fontSize: "0.875rem" }}>
+              No stock movement data yet. Receive a purchase order or add opening stock to populate this chart.
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={flow}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
+                <XAxis dataKey="name" stroke="#64748b" fontSize={12} />
+                <YAxis stroke="#64748b" fontSize={12} />
+                <Tooltip
+                  contentStyle={{
+                    background: "#0f172a",
+                    border: "1px solid #1e293b",
+                    borderRadius: 8,
+                    color: "#f8fafc",
+                  }}
+                />
+                <Legend />
+                <Bar dataKey="stockIn" name="Stock In" fill="#10b981" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="stockOut" name="Stock Out" fill="#f43f5e" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      </motion.div>
+
+      {/* Recent Stock Movements */}
+      <motion.div className="table-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+        <div className="table-card-header">
+          <div>
+            <h3>Recent Stock Movements</h3>
+            <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--dash-text-muted)" }}>
+              Latest 10 immutable entries from StockLedger
+            </p>
+          </div>
+        </div>
+        <div className="table-wrapper">
+          <table className="movements-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Shop</th>
+                <th>Type</th>
+                <th>Qty Change</th>
+                <th>Balance</th>
+                <th>Reason</th>
+                <th>By</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!loading && (!data?.recentActivity || data.recentActivity.length === 0) ? (
+                <tr>
+                  <td colSpan={8} style={{ textAlign: "center", padding: 28, color: "var(--dash-text-muted)" }}>
+                    No recent stock movements recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                (data?.recentActivity || []).map((m) => (
+                  <tr key={m._id}>
+                    <td>
+                      <div style={{ fontWeight: 600, color: "var(--dash-text)" }}>{m.product_id?.name || "—"}</div>
+                      <div style={{ fontSize: "0.75rem", color: "var(--dash-text-muted)" }}>{m.product_id?.sku || ""}</div>
+                    </td>
+                    <td>{m.shop_id?.name || "—"}</td>
+                    <td>{formatChangeType(m.change_type)}</td>
+                    <td style={{ fontWeight: 700, color: m.quantity_changed >= 0 ? "#10b981" : "#f43f5e" }}>
+                      {m.quantity_changed >= 0 ? `+${m.quantity_changed}` : m.quantity_changed}
+                    </td>
+                    <td style={{ fontSize: "0.8rem", color: "var(--dash-text-muted)" }}>
+                      {m.previous_stock !== undefined && m.new_stock !== undefined
+                        ? `${m.previous_stock} → ${m.new_stock}`
+                        : "—"}
+                    </td>
+                    <td>{m.reason || "—"}</td>
+                    <td>{m.user_id?.name || m.user_id?.email || "—"}</td>
+                    <td style={{ fontSize: "0.78rem", color: "var(--dash-text-muted)" }}>
+                      {new Date(m.createdAt).toLocaleString("en-IN")}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </motion.div>
+    </div>
+  );
+}

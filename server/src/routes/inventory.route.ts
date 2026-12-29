@@ -1,5 +1,7 @@
-import express from "express"
+import express from "express";
 import { authMiddleware } from "../middlewares/auth.middleware";
+import { rbac } from "../middlewares/rbac.middleware";
+import { PERMISSIONS } from "../permissions/main.perm";
 import {
     listInventoryByShop,
     increaseInventory,
@@ -9,9 +11,11 @@ import {
 
 const inventoryRouter = express.Router();
 
-inventoryRouter.get("/shops/:shopId/inventory", authMiddleware, listInventoryByShop);
-inventoryRouter.patch("/increase", authMiddleware, increaseInventory);
-inventoryRouter.patch("/decrease", authMiddleware, decreaseInventory);
-inventoryRouter.get("/low-stock", authMiddleware, listLowStockInventory);
+inventoryRouter.use(authMiddleware);
+
+inventoryRouter.get("/shops/:shopId/inventory", rbac([PERMISSIONS.INVENTORY.VIEW]), listInventoryByShop);
+inventoryRouter.patch("/increase", rbac([PERMISSIONS.INVENTORY.ADJUST]), increaseInventory);
+inventoryRouter.patch("/decrease", rbac([PERMISSIONS.INVENTORY.ADJUST]), decreaseInventory);
+inventoryRouter.get("/low-stock", rbac([PERMISSIONS.INVENTORY.VIEW]), listLowStockInventory);
 
 export default inventoryRouter;

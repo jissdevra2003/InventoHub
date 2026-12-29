@@ -25,10 +25,15 @@ export interface ISalesOrder extends Document {
 
   items: ISaleItem[];
   subtotal: number;            // sum of line totals
-  total_amount: number;        // same as subtotal for V1 (tax/discount later)
+  discount?: number;           // flat discount applied to subtotal
+  tax_rate?: number;           // optional percentage (e.g. 18 for 18%)
+  tax_amount?: number;         // computed: (subtotal - discount) * (tax_rate / 100)
+  total_amount: number;        // computed: subtotal - discount + tax_amount
 
   customer_name?: string;
   payment_method?: "cash" | "card" | "upi" | "mixed" | "none";
+  payment_status?: "paid" | "partial" | "unpaid";
+  amount_paid?: number;
   notes?: string;
 
   status: "completed" | "cancelled";
@@ -67,10 +72,15 @@ const SalesOrderSchema = new Schema<ISalesOrder>(
     items: { type: [SaleItemSchema], required: true, default: [] },
 
     subtotal: { type: Number, required: true, default: 0 },
+    discount: { type: Number, default: 0, min: 0 },
+    tax_rate: { type: Number, default: 0, min: 0, max: 100 },
+    tax_amount: { type: Number, default: 0, min: 0 },
     total_amount: { type: Number, required: true, default: 0 },
 
     customer_name: { type: String, trim: true },
     payment_method: { type: String, enum: ["cash", "card", "upi", "mixed", "none"], default: "none" },
+    payment_status: { type: String, enum: ["paid", "partial", "unpaid"], default: "paid" },
+    amount_paid: { type: Number, default: 0, min: 0 },
     notes: { type: String, trim: true },
 
     status: { type: String, enum: ["completed", "cancelled"], default: "completed" },
@@ -105,7 +115,16 @@ SalesOrderSchema.pre<ISalesOrder>("validate", async function (next) {
         subtotal += lineTotal;
       }
       this.subtotal = Number(subtotal.toFixed(2));
-      this.total_amount = Number(this.subtotal.toFixed(2));
+      const discount = Math.min(Math.max(Number(this.discount || 0), 0), this.subtotal);
+      this.discount = Number(discount.toFixed(2));
+      const taxableAmount = Number((this.subtotal - this.discount).toFixed(2));
+      const taxRate = Math.max(Number(this.tax_rate || 0), 0);
+      this.tax_rate = taxRate;
+      this.tax_amount = Number((taxableAmount * (taxRate / 100)).toFixed(2));
+      this.total_amount = Number((taxableAmount + this.tax_amount).toFixed(2));
+      if (this.payment_status === "paid" && (!this.amount_paid || this.amount_paid === 0)) {
+        this.amount_paid = this.total_amount;
+      }
     }
 
     // 2) generate sale_number if not present

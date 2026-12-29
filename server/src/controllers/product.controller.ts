@@ -7,8 +7,9 @@ import { productCreateValidator } from "../validators/product.validator";
 import { createProductDto } from "../dtos/product.dto";
 import { Shop } from "../models/Shop.model";
 import { Inventory } from "../models/Inventory.model";
+import { StockLedger } from "../models/StockLedger.model";
 import { assignProductToShopValidator } from "../validators/assignProductToShop.validator";
-import { Types } from "mongoose";
+import mongoose from "mongoose";
 
 
 
@@ -61,10 +62,15 @@ export const createProduct=asyncHandler(async (req:Request,res:Response)=>{
         id:product._id,
         name:product.name,
         sku:product.sku,
+        description:product.description,
         category:product.category,
+        category_id:product.category_id,
         unit:product.unit,
+        barcode:product.barcode,
+        cost_price:product.cost_price,
         selling_price:product.selling_price,
         stock_quantity:product.stock_quantity,
+        attributes:product.attributes,
         createdAt:product.createdAt
 
     }
@@ -90,28 +96,42 @@ export const listProducts=asyncHandler(async(req:Request,res:Response)=>{
         throw new ApiError(401,"Unauthorized");
     }
 
-        // /api/list-products/skip=0&limit=20
-    const skip=Math.max(Number(req.query.skip) || 0,0);   //max of the two values 
-    const limit=Math.min(Number(req.query.limit) || 10,50);    //minimum of the two values
+    const skip=Math.max(Number(req.query.skip) || 0,0);
+    const limit=Math.min(Number(req.query.limit) || 10,100);
+    const search = (req.query.search as string | undefined)?.trim();
+    const category = (req.query.category as string | undefined)?.trim();
 
-
-    //fetch products from this market
-    const products=await Product.find({
+    const filter: any = {
         market_id:user.marketId,
         isActive:true
-    })
-    .select("name sku category unit selling_price stock_quantity createdAt")
-    .sort({createdAt:-1})    //sort in descending order
-    .skip(skip)
-    .limit(limit);
+    };
+    if (search) {
+        filter.$or = [
+            { name: { $regex: search, $options: "i" } },
+            { sku: { $regex: search, $options: "i" } },
+        ];
+    }
+    if (category) {
+        filter.category = { $regex: `^${category}$`, $options: "i" };
+    }
+
+    const [products, total] = await Promise.all([
+        Product.find(filter)
+            .select("name sku description category category_id unit barcode cost_price selling_price stock_quantity attributes createdAt")
+            .sort({createdAt:-1})
+            .skip(skip)
+            .limit(limit),
+        Product.countDocuments(filter),
+    ]);
 
     return res
     .status(200)
     .json(
         new ApiResponse(200,"Products retrieved successfully",
             {
-                items:products,    //products array
-                hasMore:products.length===limit
+                items:products,
+                total,
+                hasMore:skip + products.length < total
             }
         )
     )
@@ -168,34 +188,80 @@ export const assignProductToShop = asyncHandler(
       );
     }
 
-    // 4. Create(not exists already) or update(already exists) inventory
-    const inventory = await Inventory.findOneAndUpdate(
-      {
+    // 4. Create/update inventory and record opening stock or adjustment delta in StockLedger atomically
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+      const existingInventory = await Inventory.findOne({
         market_id: user.marketId,
         shop_id: shopId,
         product_id: productId,
-      },
-      {
-        $set: {
-          quantity,
-          ...(min_stock !== undefined && { min_stock }),
-        },
-      },
-      {
-        new: true,
-        upsert: true, // create if not exists     upsert(update and insert)
-      }
-    );
+      }).session(session);
 
-    return res.status(200).json(
-      new ApiResponse(200, "Product assigned to shop successfully", {
-        inventoryId: inventory._id,
-        productId,
-        shopId,
-        quantity: inventory.quantity,
-        min_stock: inventory.min_stock,
-      })
-    );
+      const previousStock = existingInventory ? existingInventory.quantity : 0;
+      let inventory;
+
+      if (!existingInventory) {
+        [inventory] = await Inventory.create(
+          [
+            {
+              market_id: user.marketId,
+              shop_id: shopId,
+              product_id: productId,
+              quantity,
+              ...(min_stock !== undefined && { min_stock }),
+            },
+          ],
+          { session }
+        );
+      } else {
+        existingInventory.quantity = quantity;
+        if (min_stock !== undefined) existingInventory.min_stock = min_stock;
+        inventory = await existingInventory.save({ session });
+      }
+
+      const delta = quantity - previousStock;
+      if (delta !== 0) {
+        await StockLedger.create(
+          [
+            {
+              market_id: user.marketId,
+              shop_id: shopId,
+              product_id: productId,
+              quantity_changed: delta,
+              change_type: existingInventory ? "stock_adjustment" : "initial_stock_entry",
+              previous_stock: previousStock,
+              new_stock: quantity,
+              reason: existingInventory
+                ? "Updated stock via shop assignment"
+                : "Opening stock assigned to shop",
+              user_id: user.userId,
+              reference_type: existingInventory ? "manual_adjustment" : "opening_stock",
+              reference_id: inventory._id,
+            },
+          ],
+          { session }
+        );
+      }
+
+      await session.commitTransaction();
+
+      return res.status(200).json(
+        new ApiResponse(200, "Product assigned to shop successfully", {
+          inventoryId: inventory._id,
+          productId,
+          shopId,
+          quantity: inventory.quantity,
+          min_stock: inventory.min_stock,
+        })
+      );
+    } catch (error) {
+      await session.abortTransaction();
+      throw error instanceof ApiError ? error : new ApiError(500, "Failed to assign product to shop");
+    } finally {
+      session.endSession();
+    }
   }
 );
 
@@ -213,7 +279,7 @@ export const getProductById = asyncHandler(async (req: Request, res: Response) =
     market_id: user.marketId,
     isActive: true,
   }).select(
-    "name sku category unit selling_price stock_quantity createdAt updatedAt"
+    "name sku description category category_id unit barcode cost_price selling_price stock_quantity attributes createdAt updatedAt"
   );
 
   if (!product) {
@@ -262,10 +328,15 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
 
   // Explicit updates (clear & safe)
   if (updateData.name !== undefined) product.name = updateData.name;
+  if (updateData.description !== undefined) product.description = updateData.description;
   if (updateData.category !== undefined) product.category = updateData.category;
+  if (updateData.category_id !== undefined) product.category_id = updateData.category_id as any;
   if (updateData.unit !== undefined) product.unit = updateData.unit;
+  if (updateData.barcode !== undefined) product.barcode = updateData.barcode;
+  if (updateData.cost_price !== undefined) product.cost_price = updateData.cost_price;
   if (updateData.selling_price !== undefined)
     product.selling_price = updateData.selling_price;
+  if (updateData.attributes !== undefined) product.attributes = updateData.attributes;
 
   await product.save();
 
@@ -274,6 +345,10 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
       id: product._id,
       name: product.name,
       sku: product.sku,
+      category: product.category,
+      cost_price: product.cost_price,
+      selling_price: product.selling_price,
+      attributes: product.attributes,
       updatedAt: product.updatedAt,
     })
   );

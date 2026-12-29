@@ -6,9 +6,13 @@ export interface IPurchaseOrderItem {
   product_name?:string
   sku:string
   quantity: number;
+  received_quantity?: number;
+  returned_quantity?: number;
   cost_price: number;
 
 }
+
+export type PurchaseOrderStatus = "draft" | "ordered" | "partially_received" | "received" | "cancelled";
 
 export interface IPurchaseOrder extends Document {
   market_id: Types.ObjectId;
@@ -19,7 +23,8 @@ export interface IPurchaseOrder extends Document {
     items: IPurchaseOrderItem[];
   subtotal: number;
   total_amount: number;
-  status: "draft"  | "received" | "cancelled";
+  notes?: string;
+  status: PurchaseOrderStatus;
     created_by: Types.ObjectId;        // user_id
   createdAt?: Date;
   updatedAt?: Date;
@@ -36,6 +41,16 @@ required: true
 quantity: { type: Number,
    required: true,
     min: 1
+   },
+   received_quantity: {
+    type: Number,
+    default: 0,
+    min: 0
+   },
+   returned_quantity: {
+    type: Number,
+    default: 0,
+    min: 0
    },
    product_name:{
     type:String,
@@ -103,8 +118,13 @@ items: { type: [purchaseItemSchema],
         default: 0 
       },
 
+      notes: {
+        type: String,
+        trim: true
+      },
+
       status: { type: String,
-         enum: ["draft", "received", "cancelled"],
+         enum: ["draft", "ordered", "partially_received", "received", "cancelled"],
           default: "draft" 
         },
 

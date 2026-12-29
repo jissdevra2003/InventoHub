@@ -1,5 +1,5 @@
 import "./Profile.css";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   User as UserIcon,
@@ -15,8 +15,26 @@ import {
   AtSign,
   Image,
   KeyRound,
+  AlertCircle,
 } from "lucide-react";
 import useAuthStore from "../../stores/authStore";
+
+function parseFieldErrors(message: string): Record<string, string> {
+  const fieldErrors: Record<string, string> = {};
+  const match = message.match(/^Validation error:\s*(.+)$/i);
+  if (match) {
+    for (const part of match[1].split(",")) {
+      const idx = part.indexOf(":");
+      if (idx === -1) continue;
+      const field = part.slice(0, idx).trim();
+      const msg = part.slice(idx + 1).trim();
+      if (field && msg) fieldErrors[field] = msg;
+    }
+  } else if (message.toLowerCase().includes("username")) {
+    fieldErrors.username = message;
+  }
+  return fieldErrors;
+}
 
 
 // ─── Helper: generate initials from name ───
@@ -62,6 +80,8 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const alertRef = useRef<HTMLDivElement | null>(null);
 
   // ── Form fields (only the editable ones) ──
   const [formData, setFormData] = useState({
@@ -84,21 +104,31 @@ export default function Profile() {
     setIsEditing(true);
     setSuccessMsg("");
     setErrorMsg("");
+    setFieldErrors({});
   }
 
   function handleCancel() {
     setIsEditing(false);
     setErrorMsg("");
+    setFieldErrors({});
   }
 
   function handleChange(field: string, value: string) {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
   }
 
   async function handleSave() {
     setSaving(true);
     setErrorMsg("");
     setSuccessMsg("");
+    setFieldErrors({});
 
     // Build the payload — only send fields that actually changed
     const payload: Record<string, string> = {};
@@ -120,7 +150,15 @@ export default function Profile() {
       setIsEditing(false);
       setTimeout(() => setSuccessMsg(""), 4000);
     } catch (err: any) {
-      setErrorMsg(err?.response?.data?.message || "Failed to update profile");
+      const msg =
+        err?.response?.data?.message ||
+        err?.message ||
+        "Failed to update profile";
+      setErrorMsg(msg);
+      setFieldErrors(parseFieldErrors(msg));
+      requestAnimationFrame(() => {
+        alertRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
     } finally {
       setSaving(false);
     }
@@ -150,22 +188,43 @@ export default function Profile() {
     <div className="profile-container">
 
       {/* ── Feedback Messages ── */}
-      <AnimatePresence>
-        {successMsg && (
-          <motion.div className="profile-success-msg"
-            initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}>
-            <Check size={16} /> {successMsg}
-          </motion.div>
-        )}
-        {errorMsg && (
-          <motion.div className="profile-error-msg"
-            initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}>
-            <X size={16} /> {errorMsg}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div ref={alertRef} className="profile-feedback-slot">
+        <AnimatePresence mode="wait">
+          {successMsg && (
+            <motion.div
+              key="profile-success"
+              role="status"
+              className="profile-success-msg"
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+            >
+              <Check size={16} /> <span>{successMsg}</span>
+            </motion.div>
+          )}
+          {errorMsg && (
+            <motion.div
+              key="profile-error"
+              role="alert"
+              className="profile-error-msg"
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+            >
+              <AlertCircle size={16} />
+              <span style={{ flex: 1 }}>{errorMsg}</span>
+              <button
+                type="button"
+                className="profile-msg-dismiss"
+                onClick={() => setErrorMsg("")}
+                aria-label="Dismiss error"
+              >
+                <X size={14} />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
 
       {/* ══════════════════════════════════════════════════════
@@ -243,12 +302,15 @@ export default function Profile() {
               Username
             </div>
             {isEditing ? (
-              <input
-                className="profile-form-input"
-                value={formData.username}
-                onChange={(e) => handleChange("username", e.target.value)}
-                placeholder="Enter username"
-              />
+              <>
+                <input
+                  className={`profile-form-input${fieldErrors.username ? " invalid" : ""}`}
+                  value={formData.username}
+                  onChange={(e) => handleChange("username", e.target.value)}
+                  placeholder="Enter username"
+                />
+                {fieldErrors.username && <p className="profile-field-error">{fieldErrors.username}</p>}
+              </>
             ) : (
               <div className="profile-info-value">
                 {user.username || <span className="muted">Not set</span>}
@@ -263,12 +325,15 @@ export default function Profile() {
               Full Name
             </div>
             {isEditing ? (
-              <input
-                className="profile-form-input"
-                value={formData.name}
-                onChange={(e) => handleChange("name", e.target.value)}
-                placeholder="Enter your name"
-              />
+              <>
+                <input
+                  className={`profile-form-input${fieldErrors.name ? " invalid" : ""}`}
+                  value={formData.name}
+                  onChange={(e) => handleChange("name", e.target.value)}
+                  placeholder="Enter your name"
+                />
+                {fieldErrors.name && <p className="profile-field-error">{fieldErrors.name}</p>}
+              </>
             ) : (
               <div className="profile-info-value">
                 {user.name || <span className="muted">Not set</span>}
@@ -292,12 +357,15 @@ export default function Profile() {
               Phone
             </div>
             {isEditing ? (
-              <input
-                className="profile-form-input"
-                value={formData.phone}
-                onChange={(e) => handleChange("phone", e.target.value)}
-                placeholder="e.g. 9876543210"
-              />
+              <>
+                <input
+                  className={`profile-form-input${fieldErrors.phone ? " invalid" : ""}`}
+                  value={formData.phone}
+                  onChange={(e) => handleChange("phone", e.target.value)}
+                  placeholder="e.g. 9876543210"
+                />
+                {fieldErrors.phone && <p className="profile-field-error">{fieldErrors.phone}</p>}
+              </>
             ) : (
               <div className={`profile-info-value ${!user.phone ? "muted" : ""}`}>
                 {user.phone || "Not provided"}
@@ -312,12 +380,15 @@ export default function Profile() {
               Address
             </div>
             {isEditing ? (
-              <input
-                className="profile-form-input"
-                value={formData.address}
-                onChange={(e) => handleChange("address", e.target.value)}
-                placeholder="Enter address"
-              />
+              <>
+                <input
+                  className={`profile-form-input${fieldErrors.address ? " invalid" : ""}`}
+                  value={formData.address}
+                  onChange={(e) => handleChange("address", e.target.value)}
+                  placeholder="Enter address (min 5 characters)"
+                />
+                {fieldErrors.address && <p className="profile-field-error">{fieldErrors.address}</p>}
+              </>
             ) : (
               <div className={`profile-info-value ${!user.address ? "muted" : ""}`}>
                 {user.address || "Not provided"}
@@ -332,12 +403,15 @@ export default function Profile() {
               Profile Image URL
             </div>
             {isEditing ? (
-              <input
-                className="profile-form-input"
-                value={formData.profile_image}
-                onChange={(e) => handleChange("profile_image", e.target.value)}
-                placeholder="https://example.com/avatar.jpg"
-              />
+              <>
+                <input
+                  className={`profile-form-input${fieldErrors.profile_image ? " invalid" : ""}`}
+                  value={formData.profile_image}
+                  onChange={(e) => handleChange("profile_image", e.target.value)}
+                  placeholder="https://example.com/avatar.jpg"
+                />
+                {fieldErrors.profile_image && <p className="profile-field-error">{fieldErrors.profile_image}</p>}
+              </>
             ) : (
               <div className={`profile-info-value ${!user.profile_image ? "muted" : ""}`}>
                 {user.profile_image || "Not set"}

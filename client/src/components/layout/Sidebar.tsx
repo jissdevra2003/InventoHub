@@ -61,6 +61,7 @@ const navGroups: NavGroup[] = [
     items: [
       { to: "/analytics", label: "Analytics", icon: BarChart3 },
       { to: "/users",     label: "Team",      icon: UsersIcon },
+      { to: "/profile",   label: "Profile",   icon: UserIcon },
       { to: "/settings",  label: "Settings",  icon: Settings },
     ],
   },

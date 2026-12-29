@@ -6,7 +6,8 @@ import Inventory from "./pages/Inventory/Inventory";
 import Team from "./pages/Team/Team";
 import AcceptInvite from "./pages/AcceptInvite/AcceptInvite";
 import ForgotPassword from "./pages/ForgotPassword/ForgotPassword";
-import PlaceholderPage from "./pages/PlaceholderPage/PlaceholderPage";
+import Profile from "./pages/Profile/Profile";
+import Settings from "./pages/Settings/Settings";
 import Products from "./pages/Products/Products";
 import Shops from "./pages/Shops/Shops";
 import Suppliers from "./pages/Suppliers/Suppliers";
@@ -46,8 +47,8 @@ function App() {
           {/* Reports & System */}
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/users" element={<Team />} />
-          <Route path="/profile" element={<PlaceholderPage title="Profile" description="View and edit your user profile details here." />} />
-          <Route path="/settings" element={<PlaceholderPage title="Settings" description="Configure your account, business preferences, and application settings." />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/settings" element={<Settings />} />
         </Route>
       </Route>
 
@@ -58,4 +59,3 @@ function App() {
 }
 
 export default App;
-

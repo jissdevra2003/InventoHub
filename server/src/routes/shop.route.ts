@@ -1,5 +1,5 @@
 import express from 'express';
-import { assignUserToShop, createShop, deleteShop, listShops, removeUserFromShop } from '../controllers/shop.controller';
+import { assignUserToShop, createShop, deleteShop, getShopById, listShops, removeUserFromShop, updateShop } from '../controllers/shop.controller';
 import { authMiddleware } from '../middlewares/auth.middleware';
 import { rbac } from '../middlewares/rbac.middleware';
 import { PERMISSIONS } from '../permissions/main.perm';
@@ -14,6 +14,10 @@ shopRouter.post('/:shopId/assign-user', authMiddleware, rbac([PERMISSIONS.SHOP.A
 shopRouter.patch('/:shopId/remove-user', authMiddleware, rbac([PERMISSIONS.SHOP.REMOVE_USER]), checkShopAccess, removeUserFromShop);
 
 shopRouter.get('/', authMiddleware, rbac([PERMISSIONS.SHOP.READ]), listShops);
+
+shopRouter.get('/:shopId', authMiddleware, rbac([PERMISSIONS.SHOP.READ]), getShopById);
+
+shopRouter.patch('/:shopId', authMiddleware, rbac([PERMISSIONS.SHOP.UPDATE]), updateShop);
 
 shopRouter.delete('/:shopId', authMiddleware, rbac([PERMISSIONS.SHOP.DELETE]), deleteShop);
 

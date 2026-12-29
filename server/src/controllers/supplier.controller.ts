@@ -4,7 +4,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 import { ApiError } from "../utils/ApiError";
 import { ApiResponse } from "../utils/ApiResponse";
 import { Supplier } from "../models/Supplier.model";
-import { createSupplierValidator, updateSupplierValidator } from "../validators/supplier.validator";
+import { createSupplierValidator, recordSupplierPaymentValidator, updateSupplierValidator } from "../validators/supplier.validator";
 import { createSupplierDto, updateSupplierDto } from "../dtos/supplier.dto";
 
 
@@ -90,7 +90,7 @@ export const listSuppliers = asyncHandler(async (req: Request, res: Response) =>
     // Run both queries in parallel for performance
     const [suppliers, total] = await Promise.all([
         Supplier.find(filter)
-            .select("company_name contact_name contact_number email supplier_type outstanding_balance lead_time createdAt")
+            .select("company_name contact_name contact_number email address city state supplier_type payment_terms total_purchased total_paid outstanding_balance bills_count lead_time createdAt")
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit),
@@ -393,6 +393,56 @@ export const getSupplierAnalytics = asyncHandler(async (req: Request, res: Respo
             supply_chain_mix: supplyChainMix,
             // Section 5 → Leaderboard Table / Bar Chart
             lead_time_benchmark: leadTimeBenchmark,
+        })
+    );
+});
+
+// ─── 7. Record Supplier Payment ───────────────────────────────────────────────
+export const recordSupplierPayment = asyncHandler(async (req: Request, res: Response) => {
+    const user = req.user;
+    if (!user) throw new ApiError(401, "Unauthorized");
+
+    const { supplierId } = req.params;
+    const result = recordSupplierPaymentValidator.safeParse(req.body);
+    if (!result.success) {
+        const errors = result.error.issues.map((e) => `${e.path.join(".")}: ${e.message}`);
+        throw new ApiError(400, `Validation error: ${errors.join(", ")}`);
+    }
+
+    const { amount } = result.data;
+
+    const supplier = await Supplier.findOne({
+        _id: supplierId,
+        market_id: user.marketId,
+        isActive: true,
+    });
+    if (!supplier) {
+        throw new ApiError(404, "Supplier not found");
+    }
+
+    const currentOutstanding = supplier.outstanding_balance ?? 0;
+    if (amount > currentOutstanding) {
+        throw new ApiError(
+            400,
+            `Payment amount (${amount}) exceeds outstanding balance (${currentOutstanding})`
+        );
+    }
+
+    supplier.total_paid = Number(((supplier.total_paid ?? 0) + amount).toFixed(2));
+    supplier.outstanding_balance = Number((currentOutstanding - amount).toFixed(2));
+    supplier.last_payment_date = new Date();
+    supplier.last_payment_amount = amount;
+    await supplier.save();
+
+    return res.status(200).json(
+        new ApiResponse(200, "Supplier payment recorded successfully", {
+            id: supplier._id,
+            company_name: supplier.company_name,
+            total_purchased: supplier.total_purchased,
+            total_paid: supplier.total_paid,
+            outstanding_balance: supplier.outstanding_balance,
+            last_payment_date: supplier.last_payment_date,
+            last_payment_amount: supplier.last_payment_amount,
         })
     );
 });

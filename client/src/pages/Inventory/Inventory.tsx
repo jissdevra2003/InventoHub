@@ -96,6 +96,10 @@ function AdjustmentModal({
             setError("Please enter a valid positive number");
             return;
         }
+        if (reason.trim().length < 2) {
+            setError("Please enter a reason (at least 2 characters)");
+            return;
+        }
         setLoading(true);
         setError("");
         try {
@@ -107,7 +111,7 @@ function AdjustmentModal({
                 shopId,
                 productId: modal.item.productId,
                 quantity: qty,
-                reason: reason || undefined,
+                reason: reason.trim(),
             });
             onSuccess();
             onClose();
@@ -186,11 +190,11 @@ function AdjustmentModal({
                 {/* Reason */}
                 <div>
                     <label className="inv-modal-label">
-                        Reason <span style={{ color: "var(--dash-text-muted)", fontWeight: 400 }}>(optional)</span>
+                        Reason *
                     </label>
                     <textarea
                         className="inv-modal-input inv-modal-textarea"
-                        placeholder="e.g. Restocking from supplier"
+                        placeholder={modal.type === "in" ? "e.g. Opening stock count adjustment" : "e.g. Damaged item, recount loss"}
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
                     />

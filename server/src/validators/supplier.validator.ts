@@ -46,3 +46,10 @@ export const createSupplierValidator = z.object({
 export const updateSupplierValidator = createSupplierValidator
     .omit({ opening_balance: true }) // opening_balance should not be editable after creation
     .partial();
+
+// --- Record Supplier Payment Validator ---
+export const recordSupplierPaymentValidator = z.object({
+    amount: z.number().positive("Payment amount must be greater than 0"),
+    method: z.enum(["cash", "bank_transfer", "upi", "card", "cheque", "other"]).optional(),
+    notes: z.string().trim().max(300).optional(),
+});

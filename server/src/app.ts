@@ -11,6 +11,7 @@ import { globalErrorHandler, notFoundHandler } from './middlewares/globalErrorHa
 import './models';
 import userRouter from './routes/user.route';
 import productRouter from './routes/product.route';
+import categoryRouter from './routes/category.route';
 import shopRouter from './routes/shop.route';
 import supplierRouter from './routes/supplier.route';
 import inventoryRouter from './routes/inventory.route';
@@ -85,6 +86,7 @@ app.use(globalLimiter);
 app.use('/api/auth', authLimiter, authRouter);    //auth routes
 app.use('/api/users', userRouter);                //user routes
 app.use('/api/products', productRouter);          //product routes
+app.use('/api/categories', categoryRouter);       //category routes
 app.use('/api/suppliers', supplierRouter);        //supplier routes
 app.use('/api/shops', shopRouter);                //shop routes
 app.use('/api/inventory', inventoryRouter);       //inventory routes

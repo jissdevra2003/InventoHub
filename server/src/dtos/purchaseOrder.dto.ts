@@ -12,4 +12,5 @@ export interface CreatePurchaseOrderDto {
     shop_id: string;
     supplier_id: string;
     items: IPurchaseOrderItemDto[];
+    notes?: string;
 }

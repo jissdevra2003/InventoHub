@@ -11,7 +11,7 @@ import {
 import api from "../../lib/api";
 
 // ─── Types ──────────────────────────────────────────────────
-type AnalyticsTab = "activity" | "shrinkage" | "velocity" | "reorder";
+type AnalyticsTab = "activity" | "purchases" | "shrinkage" | "velocity" | "reorder";
 
 interface LedgerEntry {
     _id: string;
@@ -73,8 +73,8 @@ function ActivityTab({ shops }: { shops: Shop[] }) {
         setLoading(true);
         try {
             const params = new URLSearchParams({ limit: "50" });
-            if (shopFilter !== "all") params.set("shop_id", shopFilter);
-            if (typeFilter !== "all") params.set("change_type", typeFilter);
+            if (shopFilter !== "all") params.set("shopId", shopFilter);
+            if (typeFilter !== "all") params.set("changeType", typeFilter);
             const res = await api.get(`/api/stock-ledger/activity?${params}`);
             setEntries(res.data.data?.entries || res.data.data || []);
         } catch { setEntries([]); }
@@ -83,7 +83,16 @@ function ActivityTab({ shops }: { shops: Shop[] }) {
 
     useEffect(() => { fetchActivity(); }, [fetchActivity]);
 
-    const changeTypes = ["sales_order", "purchase_order", "stock_in", "stock_out", "transfer_in", "transfer_out", "return"];
+    const changeTypes = [
+        "initial_stock_entry",
+        "purchase_order",
+        "purchase_return",
+        "sales_order",
+        "sales_return",
+        "stock_adjustment",
+        "transfer_in",
+        "transfer_out",
+    ];
 
     return (
         <div className="activity-table-card">
@@ -117,7 +126,8 @@ function ActivityTab({ shops }: { shops: Shop[] }) {
                                 <th>Shop</th>
                                 <th>Type</th>
                                 <th>Change</th>
-                                <th>Stock After</th>
+                                <th>Balance</th>
+                                <th>Reason</th>
                                 <th>By</th>
                                 <th>Date</th>
                             </tr>
@@ -136,7 +146,10 @@ function ActivityTab({ shops }: { shops: Shop[] }) {
                                             {e.quantity_changed >= 0 ? "+" : ""}{e.quantity_changed}
                                         </span>
                                     </td>
-                                    <td style={{ fontFamily: "JetBrains Mono, monospace", color: "var(--dash-text)" }}>{e.new_stock ?? "—"}</td>
+                                    <td style={{ fontFamily: "JetBrains Mono, monospace", color: "var(--dash-text)" }}>
+                                        {e.previous_stock !== undefined && e.new_stock !== undefined ? `${e.previous_stock} → ${e.new_stock}` : (e.new_stock ?? "—")}
+                                    </td>
+                                    <td style={{ fontSize: "0.8rem", color: "var(--dash-text-muted)" }}>{e.reason || "—"}</td>
                                     <td style={{ fontSize: "0.8rem" }}>{e.user_id?.name ?? "System"}</td>
                                     <td style={{ color: "var(--dash-text-muted)", fontSize: "0.8rem" }}>{new Date(e.createdAt).toLocaleDateString("en-IN")}</td>
                                 </tr>
@@ -157,7 +170,7 @@ function ShrinkageTab({ shops }: { shops: Shop[] }) {
 
     useEffect(() => {
         setLoading(true);
-        const query = shopFilter !== "all" ? `?shop_id=${shopFilter}` : "";
+        const query = shopFilter !== "all" ? `?shopId=${shopFilter}` : "";
         api.get(`/api/stock-ledger/shrinkage${query}`)
             .then((r: any) => { const data = r.data.data?.items || r.data.data; setItems(Array.isArray(data) ? data : []); })
             .catch(() => setItems([]))
@@ -327,14 +340,62 @@ function ReorderTab() {
     );
 }
 
+// ─── Purchases Report Tab ─────────────────────────────────────
+function PurchasesReportTab({ shops }: { shops: Shop[] }) {
+    const [shopFilter, setShopFilter] = useState("all");
+    const [summary, setSummary] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        setLoading(true);
+        const q = shopFilter !== "all" ? `?shopId=${shopFilter}` : "";
+        api.get(`/api/purchase-orders/summary${q}`)
+            .then((r) => setSummary(r.data.data))
+            .catch(() => setSummary(null))
+            .finally(() => setLoading(false));
+    }, [shopFilter]);
+
+    return (
+        <div className="activity-table-card" style={{ padding: 20 }}>
+            <div style={{ marginBottom: 16 }}>
+                <select className="analytics-filter-select" value={shopFilter} onChange={(e) => setShopFilter(e.target.value)}>
+                    <option value="all">All Shops</option>
+                    {shops.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
+                </select>
+            </div>
+            {loading || !summary ? (
+                <p style={{ color: "var(--dash-text-muted)" }}>{loading ? "Loading purchase summary…" : "No data available."}</p>
+            ) : (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14 }}>
+                    {[
+                        { label: "Total POs", value: summary.totalOrders ?? 0 },
+                        { label: "Total Ordered Value", value: `₹${(summary.totalPurchased ?? 0).toLocaleString("en-IN")}` },
+                        { label: "Total Received Value", value: `₹${(summary.totalReceivedValue ?? 0).toLocaleString("en-IN")}` },
+                        { label: "Total Returned Value", value: `₹${(summary.totalReturnedValue ?? 0).toLocaleString("en-IN")}` },
+                        { label: "Units Ordered", value: summary.totalItemsOrdered ?? 0 },
+                        { label: "Units Received", value: summary.totalItemsReceived ?? 0 },
+                        { label: "Units Returned", value: summary.totalItemsReturned ?? 0 },
+                    ].map((c) => (
+                        <div key={c.label} style={{ padding: 14, borderRadius: 10, border: "1px solid var(--dash-border)", background: "rgba(255,255,255,0.02)" }}>
+                            <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--dash-text-muted)" }}>{c.label}</p>
+                            <p style={{ margin: "6px 0 0", fontSize: "1.2rem", fontWeight: 700, color: "var(--dash-text)" }}>{c.value}</p>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
 // ═══════════════════════════════════════════════════════════
 // MAIN ANALYTICS PAGE
 // ═══════════════════════════════════════════════════════════
 const TABS: { key: AnalyticsTab; label: string; icon: React.ElementType }[] = [
     { key: "activity",   label: "Audit Trail",        icon: Activity },
-    { key: "shrinkage",  label: "Shrinkage & Losses",  icon: TrendingDown },
-    { key: "velocity",   label: "Stock Velocity",      icon: Zap },
-    { key: "reorder",    label: "Reorder Forecast",    icon: AlertTriangle },
+    { key: "purchases",  label: "Purchase Report",    icon: RefreshCw },
+    { key: "shrinkage",  label: "Shrinkage & Losses", icon: TrendingDown },
+    { key: "velocity",   label: "Stock Velocity",     icon: Zap },
+    { key: "reorder",    label: "Reorder Forecast",   icon: AlertTriangle },
 ];
 
 export default function Analytics() {
@@ -371,6 +432,7 @@ export default function Analytics() {
             <AnimatePresence mode="wait">
                 <motion.div key={tab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
                     {tab === "activity"  && <ActivityTab shops={shops} />}
+                    {tab === "purchases" && <PurchasesReportTab shops={shops} />}
                     {tab === "shrinkage" && <ShrinkageTab shops={shops} />}
                     {tab === "velocity"  && <VelocityTab />}
                     {tab === "reorder"   && <ReorderTab />}

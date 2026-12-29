@@ -6,8 +6,9 @@ import { ApiError } from "../utils/ApiError";
 import { ApiResponse } from "../utils/ApiResponse";
 import { Transfer } from "../models/Transfer.model";
 import { Inventory } from "../models/Inventory.model";
-import { StockLedger } from "../models/StockLedger.model";
 import { Shop } from "../models/Shop.model";
+import { Product } from "../models/Product.model";
+import { applyStockMutation } from "../services/stock.service";
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 const ownerBypass = (user: NonNullable<Request["user"]>) =>
@@ -41,14 +42,16 @@ export const createTransfer = asyncHandler(async (req: Request, res: Response) =
         }
     }
 
-    // --- Validate both shops belong to this market ---
-    const [fromShop, toShop] = await Promise.all([
+    // --- Validate both shops and product belong to this market ---
+    const [fromShop, toShop, product] = await Promise.all([
         Shop.findOne({ _id: from_shop_id, market_id: user.marketId, isActive: true }),
         Shop.findOne({ _id: to_shop_id, market_id: user.marketId, isActive: true }),
+        Product.findOne({ _id: product_id, market_id: user.marketId, isActive: true }),
     ]);
 
     if (!fromShop) throw new ApiError(404, "Source shop not found in this market");
     if (!toShop) throw new ApiError(404, "Destination shop not found in this market");
+    if (!product) throw new ApiError(404, "Product not found in this market");
 
     // --- Check stock is actually available in source shop ---
     const sourceInventory = await Inventory.findOne({
@@ -254,77 +257,40 @@ export const completeTransfer = asyncHandler(async (req: Request, res: Response)
             throw new ApiError(400, `Cannot complete transfer. Current status is '${transfer.status}'. Transfer must be in-transit first.`);
         }
 
-        // ── 1. Deduct from source shop ──
-        const fromInventory = await Inventory.findOne({
-            market_id: transfer.market_id,
-            shop_id: transfer.from_shop_id,
-            product_id: transfer.product_id,
-        }).session(session);
+        // ── 1. Atomically deduct from source shop & write transfer_out ledger ──
+        await applyStockMutation({
+            marketId: transfer.market_id,
+            shopId: transfer.from_shop_id,
+            productId: transfer.product_id,
+            delta: -transfer.quantity,
+            changeType: "transfer_out",
+            userId: user.userId,
+            reason: `Transfer OUT to shop (${transfer.transfer_number})`,
+            referenceType: "transfer",
+            referenceId: transfer._id as Types.ObjectId,
+            fromShopId: transfer.from_shop_id,
+            toShopId: transfer.to_shop_id,
+            session,
+            insufficientStockMessage: `Insufficient stock in source shop. Required: ${transfer.quantity}`,
+        });
 
-        if (!fromInventory || fromInventory.quantity < transfer.quantity) {
-            throw new ApiError(400, `Insufficient stock in source shop. Available: ${fromInventory?.quantity ?? 0}, Required: ${transfer.quantity}`);
-        }
+        // ── 2. Atomically add to destination shop & write transfer_in ledger ──
+        await applyStockMutation({
+            marketId: transfer.market_id,
+            shopId: transfer.to_shop_id,
+            productId: transfer.product_id,
+            delta: transfer.quantity,
+            changeType: "transfer_in",
+            userId: user.userId,
+            reason: `Transfer IN from shop (${transfer.transfer_number})`,
+            referenceType: "transfer",
+            referenceId: transfer._id as Types.ObjectId,
+            fromShopId: transfer.from_shop_id,
+            toShopId: transfer.to_shop_id,
+            session,
+        });
 
-        const fromPrevious = fromInventory.quantity;
-        fromInventory.quantity -= transfer.quantity;
-        await fromInventory.save({ session });
-
-        // ── 2. Add to destination shop ──
-        let toInventory = await Inventory.findOne({
-            market_id: transfer.market_id,
-            shop_id: transfer.to_shop_id,
-            product_id: transfer.product_id,
-        }).session(session);
-
-        const toPrevious = toInventory ? toInventory.quantity : 0;
-
-        if (!toInventory) {
-            toInventory = new Inventory({
-                market_id: transfer.market_id,
-                shop_id: transfer.to_shop_id,
-                product_id: transfer.product_id,
-                quantity: transfer.quantity,
-            });
-        } else {
-            toInventory.quantity += transfer.quantity;
-        }
-        await toInventory.save({ session });
-
-        // ── 3. Write TWO ledger entries (one per shop) ──
-        await StockLedger.create([
-            // transfer_out: stock leaving source shop
-            {
-                market_id: transfer.market_id,
-                shop_id: transfer.from_shop_id,
-                product_id: transfer.product_id,
-                quantity_changed: -transfer.quantity,
-                change_type: "transfer_out",
-                previous_stock: fromPrevious,
-                new_stock: fromInventory.quantity,
-                reason: `Transfer OUT to shop (${transfer.transfer_number})`,
-                user_id: user.userId,
-                reference_id: transfer._id,
-                from_shop_id: transfer.from_shop_id,
-                to_shop_id: transfer.to_shop_id,
-            },
-            // transfer_in: stock arriving at destination shop
-            {
-                market_id: transfer.market_id,
-                shop_id: transfer.to_shop_id,
-                product_id: transfer.product_id,
-                quantity_changed: transfer.quantity,
-                change_type: "transfer_in",
-                previous_stock: toPrevious,
-                new_stock: toInventory.quantity,
-                reason: `Transfer IN from shop (${transfer.transfer_number})`,
-                user_id: user.userId,
-                reference_id: transfer._id,
-                from_shop_id: transfer.from_shop_id,
-                to_shop_id: transfer.to_shop_id,
-            },
-        ], { session, ordered: true });
-
-        // ── 4. Mark transfer as completed ──
+        // ── 3. Mark transfer as completed ──
         transfer.status = "completed";
         transfer.completed_by = new Types.ObjectId(user.userId);
         transfer.completed_at = new Date();

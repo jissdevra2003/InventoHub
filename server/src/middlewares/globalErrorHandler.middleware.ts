@@ -25,6 +25,33 @@ err:Error | ApiError,          // The error that was thrown
         });
     }
 
+    // Handle Mongoose invalid ObjectId (CastError) cleanly as 400
+    if (err.name === 'CastError') {
+        return res.status(400).json({
+            success: false,
+            message: 'Invalid ID format',
+            stack: isDevelopment ? err.stack : undefined,
+        });
+    }
+
+    // Handle MongoDB duplicate key errors cleanly as 409
+    if ((err as any).code === 11000) {
+        return res.status(409).json({
+            success: false,
+            message: 'A record with this unique value already exists',
+            stack: isDevelopment ? err.stack : undefined,
+        });
+    }
+
+    // Handle Mongoose schema ValidationError cleanly as 400
+    if (err.name === 'ValidationError') {
+        return res.status(400).json({
+            success: false,
+            message: err.message,
+            stack: isDevelopment ? err.stack : undefined,
+        });
+    }
+
     // For all other errors, return a default 500 status code
     return res.status(500).json({
         success: false,

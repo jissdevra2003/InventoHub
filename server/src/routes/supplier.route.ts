@@ -9,6 +9,7 @@ import {
     updateSupplier,
     deleteSupplier,
     getSupplierAnalytics,
+    recordSupplierPayment,
 } from "../controllers/supplier.controller";
 
 const supplierRouter = express.Router();
@@ -31,6 +32,9 @@ supplierRouter.get("/:supplierId", rbac([PERMISSIONS.SUPPLIER.READ]), getSupplie
 
 // PATCH /api/suppliers/:supplierId — Update supplier info
 supplierRouter.patch("/:supplierId", rbac([PERMISSIONS.SUPPLIER.UPDATE]), updateSupplier);
+
+// POST /api/suppliers/:supplierId/payments — Record a manual supplier payment
+supplierRouter.post("/:supplierId/payments", rbac([PERMISSIONS.SUPPLIER.UPDATE]), recordSupplierPayment);
 
 // DELETE /api/suppliers/:supplierId — Soft delete a supplier
 supplierRouter.delete("/:supplierId", rbac([PERMISSIONS.SUPPLIER.DELETE]), deleteSupplier);

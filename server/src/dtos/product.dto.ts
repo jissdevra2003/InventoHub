@@ -4,6 +4,7 @@ export interface createProductDto
     sku:string;
     description?:string;
     category?:string;
+    category_id?: string | null;
     unit?:string;
     barcode?:string;
     cost_price?:number;

@@ -11,6 +11,7 @@ export interface IProduct extends Document
   description?: string;
 
   category?: string;
+  category_id?: Types.ObjectId | null;
   unit?: string;                 // e.g., "pcs", "kg", "box"
   barcode?: string; 
   isActive?:boolean;             // barcode / EAN / UPC
@@ -45,6 +46,7 @@ index:true
     isActive:{type:Boolean, default:true},
 
      category: { type: String, trim: true },
+     category_id: { type: Schema.Types.ObjectId, ref: "Category", default: null },
     unit: { type: String, trim: true, default: "pcs" },
     barcode: { type: String, trim: true },
 
@@ -63,5 +65,7 @@ index:true
 {timestamps:true}
 
 )
+
+productSchema.index({ market_id: 1, sku: 1 }, { unique: true });
 
 export const Product=mongoose.models.Product || mongoose.model<IProduct>("Product",productSchema)

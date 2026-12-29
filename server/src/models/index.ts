@@ -6,6 +6,7 @@ import "./User.model";
 import "./Market.model";
 import "./Shop.model";
 import "./Product.model";
+import "./Category.model";
 import "./Inventory.model";
 import "./StockLedger.model";
 import "./Supplier.model";

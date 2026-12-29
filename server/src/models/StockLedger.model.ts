@@ -18,6 +18,13 @@ export type ChangeType = "purchase_order" |
 
 // TypeScript interface for one StockLedger document
 
+export type ReferenceType =
+    | "purchase_order"
+    | "sales_order"
+    | "transfer"
+    | "manual_adjustment"
+    | "opening_stock";
+
 export interface IStockLedger extends Document {
     market_id: Types.ObjectId;
     shop_id: Types.ObjectId;
@@ -30,6 +37,7 @@ export interface IStockLedger extends Document {
 
     reason?: string;  //reson for stock change as a Sentence in textArea.
     user_id: Types.ObjectId; // who made the change
+    reference_type?: ReferenceType;
     reference_id?: Types.ObjectId; // eg: purchase_order_id or sales_order_id etc. thatiswhy we dont need to store supplier or shop id they are already in PO and PO id is store here
 
     //only for change_type: transfer : shop to shop in market
@@ -94,6 +102,11 @@ const stockLedgerSchema = new Schema<IStockLedger>({
         required: true,
     },
 
+    reference_type: {
+        type: String,
+        enum: ["purchase_order", "sales_order", "transfer", "manual_adjustment", "opening_stock"],
+    },
+
     reference_id: {
         type: Schema.Types.ObjectId,
     },
@@ -110,5 +123,9 @@ const stockLedgerSchema = new Schema<IStockLedger>({
 
 
 }, { timestamps: true });
+
+stockLedgerSchema.index({ market_id: 1, shop_id: 1, createdAt: -1 });
+stockLedgerSchema.index({ market_id: 1, product_id: 1, createdAt: -1 });
+stockLedgerSchema.index({ market_id: 1, change_type: 1, createdAt: -1 });
 
 export const StockLedger = mongoose.models.StockLedger || mongoose.model<IStockLedger>("StockLedger", stockLedgerSchema);

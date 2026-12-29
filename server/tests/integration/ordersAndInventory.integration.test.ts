@@ -177,6 +177,8 @@ describe('Purchase Orders, Sales Orders, Transfers, Inventory & Ledger flows', (
       totalOrders: 1,
       totalRevenue: 1000,
       totalItemsSold: 4,
+      netItemsSold: 4,
+      netRevenue: 1000,
     });
 
     // Partial return of 1 unit -> stock 6 -> 7
@@ -209,6 +211,8 @@ describe('Purchase Orders, Sales Orders, Transfers, Inventory & Ledger flows', (
       totalOrders: 0,
       totalRevenue: 0,
       totalItemsSold: 0,
+      netItemsSold: 0,
+      netRevenue: 0,
     });
   });
 
@@ -375,6 +379,7 @@ describe('Purchase Orders, Sales Orders, Transfers, Inventory & Ledger flows', (
         shopId: shop._id.toString(),
         productId: product._id.toString(),
         quantity: 99,
+        reason: 'Recount check',
       });
     expect(overDec.status).toBe(400);
 

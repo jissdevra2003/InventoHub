@@ -1,63 +1,53 @@
 import { Request, Response } from "express";
+import mongoose from "mongoose";
 import { Inventory } from "../models/Inventory.model";
 import { Shop } from "../models/Shop.model";
-import { StockLedger } from "../models/StockLedger.model";
+import { Product } from "../models/Product.model";
 import { ApiError } from "../utils/ApiError";
 import { ApiResponse } from "../utils/ApiResponse";
 import asyncHandler from "../utils/asyncHandler";
 import { updateInventoryValidator } from "../validators/inventory.validator";
 import { UpdateInventoryDto } from "../dtos/inventory.dto";
+import { applyStockMutation } from "../services/stock.service";
 
 export const listInventoryByShop = asyncHandler(
   async (req: Request, res: Response) => {
-
     const user = req.user;
-    if (!user) {
-      throw new ApiError(401, "Unauthorized");
-    }
+    if (!user) throw new ApiError(401, "Unauthorized");
 
     const { shopId } = req.params;
+    const search = (req.query.search as string | undefined)?.trim().toLowerCase();
+    const category = (req.query.category as string | undefined)?.trim().toLowerCase();
+    const statusFilter = (req.query.status as string | undefined)?.trim().toUpperCase();
 
-    // 1. Check shop exists in same market
     const shop = await Shop.findOne({
       _id: shopId,
       market_id: user.marketId,
       isActive: true,
     });
+    if (!shop) throw new ApiError(404, "Shop not found");
 
-    if (!shop) {
-      throw new ApiError(404, "Shop not found");
-    }
-
-    // 2. Manager and Staff can access only assigned shops
     const ownerAccess = user.isSuperAdmin && user.permissions?.includes("*");
     if (
-      !ownerAccess && user.builtInRole !== "admin" &&
+      !ownerAccess &&
+      user.builtInRole !== "admin" &&
       !user.assignedShopsId.includes(shopId.toString())
     ) {
       throw new ApiError(403, "Access denied for this shop");
     }
 
-    // 3. Get inventory for this shop
     const inventory = await Inventory.find({
       shop_id: shopId,
       market_id: user.marketId,
     }).populate("product_id");
 
-    // 4. Build response
     const items = inventory
-      //If a product was soft deleted, it should not appear in inventory results.
-      .filter(inv => inv.product_id && inv.product_id.isActive !== false)
-      .map(inv => {
+      .filter((inv) => inv.product_id && inv.product_id.isActive !== false)
+      .map((inv) => {
         let status = "IN_STOCK";
-
         if (inv.quantity === 0) {
           status = "OUT_OF_STOCK";
-        }
-        else if (
-          inv.min_stock !== undefined &&
-          inv.quantity <= inv.min_stock
-        ) {
+        } else if (inv.min_stock !== undefined && inv.quantity <= inv.min_stock) {
           status = "LOW_STOCK";
         }
 
@@ -65,10 +55,29 @@ export const listInventoryByShop = asyncHandler(
           productId: inv.product_id._id,
           name: inv.product_id.name,
           sku: inv.product_id.sku,
+          category: inv.product_id.category,
+          attributes: inv.product_id.attributes,
           selling_price: inv.product_id.selling_price,
           quantity: inv.quantity,
+          min_stock: inv.min_stock,
           stock_status: status,
         };
+      })
+      .filter((item) => {
+        if (
+          search &&
+          !item.name.toLowerCase().includes(search) &&
+          !item.sku.toLowerCase().includes(search)
+        ) {
+          return false;
+        }
+        if (category && (item.category || "").toLowerCase() !== category) {
+          return false;
+        }
+        if (statusFilter && statusFilter !== "ALL" && item.stock_status !== statusFilter) {
+          return false;
+        }
+        return true;
       });
 
     return res.status(200).json(
@@ -78,8 +87,7 @@ export const listInventoryByShop = asyncHandler(
 );
 
 /**
- * Increase Inventory (Stock In)
- * Logic: quantity += value
+ * Increase Inventory (Stock In) — transactional + atomic StockLedger write
  */
 export const increaseInventory = asyncHandler(
   async (req: Request, res: Response) => {
@@ -88,7 +96,10 @@ export const increaseInventory = asyncHandler(
 
     const result = updateInventoryValidator.safeParse(req.body);
     if (!result.success) {
-      throw new ApiError(400, "Validation failed: " + result.error.issues.map(i => i.message).join(", "));
+      throw new ApiError(
+        400,
+        "Validation failed: " + result.error.issues.map((i) => i.message).join(", ")
+      );
     }
 
     const { shopId, productId, quantity, reason }: UpdateInventoryDto = result.data;
@@ -98,50 +109,43 @@ export const increaseInventory = asyncHandler(
       throw new ApiError(403, "Access denied. You are not assigned to this shop.");
     }
 
-    // 1. Find or create inventory record
-    let inventory = await Inventory.findOne({
-      shop_id: shopId,
-      product_id: productId,
-      market_id: user.marketId,
-    });
+    const [shop, product] = await Promise.all([
+      Shop.findOne({ _id: shopId, market_id: user.marketId, isActive: true }),
+      Product.findOne({ _id: productId, market_id: user.marketId, isActive: true }),
+    ]);
+    if (!shop) throw new ApiError(404, "Shop not found in this market");
+    if (!product) throw new ApiError(404, "Product not found in this market");
 
-    const previousStock = inventory ? inventory.quantity : 0;
-
-    if (!inventory) {
-      inventory = new Inventory({
-        shop_id: shopId,
-        product_id: productId,
-        market_id: user.marketId,
-        quantity: 0,
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      const { inventory } = await applyStockMutation({
+        marketId: user.marketId,
+        shopId,
+        productId,
+        delta: quantity,
+        changeType: "stock_adjustment",
+        userId: user.userId,
+        reason,
+        referenceType: "manual_adjustment",
+        session,
       });
+
+      await session.commitTransaction();
+      return res
+        .status(200)
+        .json(new ApiResponse(200, "Inventory increased successfully", inventory));
+    } catch (error) {
+      await session.abortTransaction();
+      throw error instanceof ApiError ? error : new ApiError(500, "Failed to increase inventory");
+    } finally {
+      session.endSession();
     }
-
-    // 2. Update quantity
-    inventory.quantity += quantity;
-    await inventory.save();
-
-    // 3. Record in StockLedger
-    await StockLedger.create({
-      market_id: user.marketId,
-      shop_id: shopId,
-      product_id: productId,
-      quantity_changed: quantity,
-      change_type: "stock_adjustment",
-      previous_stock: previousStock,
-      new_stock: inventory.quantity,
-      reason: reason || "Manual stock increase",
-      user_id: user.userId,
-    });
-
-    return res
-      .status(200)
-      .json(new ApiResponse(200, "Inventory increased successfully", inventory));
   }
 );
 
 /**
- * Decrease Inventory (Stock Out)
- * Logic: quantity -= value (if sufficient)
+ * Decrease Inventory (Stock Out) — transactional + atomic non-negative guard
  */
 export const decreaseInventory = asyncHandler(
   async (req: Request, res: Response) => {
@@ -150,7 +154,10 @@ export const decreaseInventory = asyncHandler(
 
     const result = updateInventoryValidator.safeParse(req.body);
     if (!result.success) {
-      throw new ApiError(400, "Validation failed: " + result.error.issues.map(i => i.message).join(", "));
+      throw new ApiError(
+        400,
+        "Validation failed: " + result.error.issues.map((i) => i.message).join(", ")
+      );
     }
 
     const { shopId, productId, quantity, reason }: UpdateInventoryDto = result.data;
@@ -160,56 +167,47 @@ export const decreaseInventory = asyncHandler(
       throw new ApiError(403, "Access denied. You are not assigned to this shop.");
     }
 
-    // 1. Find inventory record
-    const inventory = await Inventory.findOne({
-      shop_id: shopId,
-      product_id: productId,
-      market_id: user.marketId,
-    });
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      const { inventory } = await applyStockMutation({
+        marketId: user.marketId,
+        shopId,
+        productId,
+        delta: -quantity,
+        changeType: "stock_adjustment",
+        userId: user.userId,
+        reason,
+        referenceType: "manual_adjustment",
+        session,
+        insufficientStockMessage: "Insufficient stock or product not found in shop",
+      });
 
-    if (!inventory || inventory.quantity < quantity) {
-      throw new ApiError(400, "Insufficient stock or product not found in shop");
+      await session.commitTransaction();
+      return res
+        .status(200)
+        .json(new ApiResponse(200, "Inventory decreased successfully", inventory));
+    } catch (error) {
+      await session.abortTransaction();
+      throw error instanceof ApiError ? error : new ApiError(500, "Failed to decrease inventory");
+    } finally {
+      session.endSession();
     }
-
-    const previousStock = inventory.quantity;
-
-    // 2. Update quantity
-    inventory.quantity -= quantity;
-    await inventory.save();
-
-    // 3. Record in StockLedger
-    await StockLedger.create({
-      market_id: user.marketId,
-      shop_id: shopId,
-      product_id: productId,
-      quantity_changed: -quantity,
-      change_type: "stock_adjustment",
-      previous_stock: previousStock,
-      new_stock: inventory.quantity,
-      reason: reason || "Manual stock decrease",
-      user_id: user.userId,
-    });
-
-    return res
-      .status(200)
-      .json(new ApiResponse(200, "Inventory decreased successfully", inventory));
   }
 );
 
 /**
- * Low Stock Alerts
- * Logic: quantity <= min_stock
+ * Low Stock Alerts — quantity <= min_stock
  */
 export const listLowStockInventory = asyncHandler(
   async (req: Request, res: Response) => {
     const user = req.user;
     if (!user) throw new ApiError(401, "Unauthorized");
 
-    // Build the query filter securely
     const filter: any = {
       market_id: user.marketId,
       min_stock: { $exists: true, $ne: null },
-      $expr: { $lte: ["$quantity", "$min_stock"] }
+      $expr: { $lte: ["$quantity", "$min_stock"] },
     };
 
     const ownerAccess = user.isSuperAdmin && user.permissions?.includes("*");
@@ -219,24 +217,25 @@ export const listLowStockInventory = asyncHandler(
 
     const lowStockItems = await Inventory.find(filter).populate("product_id shop_id");
 
-    const items = lowStockItems.map((inv) => ({
-      inventoryId: inv._id,
-      shop: {
-        id: inv.shop_id._id,
-        name: inv.shop_id.name,
-      },
-      product: {
-        id: inv.product_id._id,
-        name: inv.product_id.name,
-        sku: inv.product_id.sku,
-      },
-      quantity: inv.quantity,
-      minStock: inv.min_stock,
-    }));
+    const items = lowStockItems
+      .filter((inv) => inv.product_id && inv.product_id.isActive !== false && inv.shop_id)
+      .map((inv) => ({
+        inventoryId: inv._id,
+        shop: {
+          id: inv.shop_id._id,
+          name: inv.shop_id.name,
+        },
+        product: {
+          id: inv.product_id._id,
+          name: inv.product_id.name,
+          sku: inv.product_id.sku,
+        },
+        quantity: inv.quantity,
+        minStock: inv.min_stock,
+      }));
 
     return res
       .status(200)
       .json(new ApiResponse(200, "Low stock inventory fetched successfully", items));
   }
 );
-

@@ -200,6 +200,64 @@ export const listShops = asyncHandler(async (req: Request, res: Response) => {
 
 });
 
+export const getShopById = asyncHandler(async (req: Request, res: Response) => {
+    const user = req.user;
+    if (!user) throw new ApiError(401, "Unauthorized");
+
+    const { shopId } = req.params;
+    const shop = await Shop.findOne({ _id: shopId, market_id: user.marketId, isActive: true });
+    if (!shop) throw new ApiError(404, "Shop not found");
+
+    const ownerAccess = user.isSuperAdmin && user.permissions?.includes("*");
+    if (!ownerAccess && user.builtInRole !== "admin" && !user.assignedShopsId.includes(shop._id.toString())) {
+        throw new ApiError(403, "Access denied for this shop");
+    }
+
+    return res.status(200).json(new ApiResponse(200, "Shop fetched successfully", shop));
+});
+
+export const updateShop = asyncHandler(async (req: Request, res: Response) => {
+    const user = req.user;
+    if (!user) throw new ApiError(401, "Unauthorized");
+
+    const { shopId } = req.params;
+    const result = createShopValidator.partial().safeParse(req.body);
+    if (!result.success) {
+        const errors = result.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ");
+        throw new ApiError(400, `Validation Error: ${errors}`);
+    }
+    const updates = result.data;
+    if (Object.keys(updates).length === 0) {
+        throw new ApiError(400, "No fields provided for update");
+    }
+
+    const shop = await Shop.findOne({ _id: shopId, market_id: user.marketId, isActive: true });
+    if (!shop) throw new ApiError(404, "Shop not found");
+
+    if (updates.name && updates.name.trim() !== shop.name) {
+        const dup = await Shop.findOne({
+            market_id: user.marketId,
+            name: updates.name.trim(),
+            _id: { $ne: shopId },
+        });
+        if (dup) {
+            throw new ApiError(409, "Shop with the same name already exists in the market");
+        }
+        shop.name = updates.name.trim();
+    }
+    if (updates.address !== undefined) shop.address = updates.address;
+    if (updates.city !== undefined) shop.city = updates.city;
+    if (updates.state !== undefined) shop.state = updates.state;
+    if (updates.country !== undefined) shop.country = updates.country;
+    if (updates.postal_code !== undefined) shop.postal_code = updates.postal_code;
+    if (updates.contact_number !== undefined) shop.contact_number = updates.contact_number;
+    if (updates.contact_email !== undefined) shop.contact_email = updates.contact_email;
+
+    await shop.save();
+
+    return res.status(200).json(new ApiResponse(200, "Shop updated successfully", shop));
+});
+
 export const deleteShop = asyncHandler(async (req: Request, res: Response) => {
   // another logic do not delete shop just make  isActive false for this controller.
     const { shopId } = req.params;
